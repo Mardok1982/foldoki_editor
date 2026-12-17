@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
-import { parseCommand, isHallucination } from '../../src/shared/commands.mjs';
+import { parseCommand, isHallucination, applySpokenPunctuation, splitTrailingNewline } from '../../src/shared/commands.mjs';
 import { applyCommand, notesOf, plain, toEditable, fromEditable, replaceRange, addNote, citationContext } from '../../src/shared/docmodel.mjs';
 import { checkItalian } from '../../src/shared/italian-rules.mjs';
 import { searchJson } from '../../src/shared/opacjson.mjs';
@@ -147,7 +147,15 @@ export default function Editor({ draft, settings, voices, onChange, onBack, onOp
   function handleSpeech(raw) {
     if (isHallucination(raw)) return;
     const cmd = parseCommand(raw);
+    // su Android il riconoscimento non mette la punteggiatura: si detta («virgola», «punto»…)
+    if (!dict.punctuates && (cmd.type === 'text' || cmd.type === 'note')) cmd.text = applySpokenPunctuation(cmd.text);
     setHeard({ label: LABELS[cmd.type] || cmd.type, text: raw });
+    if (cmd.type === 'text') {
+      const sp = splitTrailingNewline(cmd.text);   // «… punto e a capo»
+      run({ ...cmd, text: sp.text });
+      if (sp.newParagraph) setTimeout(() => run({ type: 'newParagraph' }), 0);
+      return;
+    }
     run(cmd);
   }
   function run(cmd) {
@@ -248,7 +256,7 @@ export default function Editor({ draft, settings, voices, onChange, onBack, onOp
           : toast ? <Text style={st_.toast} numberOfLines={2}>{toast}</Text>
             : dict.error ? <Text style={[st_.toast, { color: C.rec }]} numberOfLines={2}>{dict.error}</Text>
               : heard ? <Text style={st_.heard} numberOfLines={1}><Text style={{ color: C.orange, fontWeight: '700' }}>{heard.label}</Text>  «{heard.text}»</Text>
-                : <Text style={st_.heard}>{cur.note ? `Stai scrivendo nella nota ${cur.note}` : 'Di\' «a capo», «nota…», «cerca in SBN…», «rileggi»'}</Text>}
+                : <Text style={st_.heard}>{cur.note ? `Stai scrivendo nella nota ${cur.note}` : dict.punctuates ? 'Di\' «a capo», «nota…», «cerca in SBN…», «rileggi»' : 'Detta anche la punteggiatura: «virgola», «punto», «a capo»'}</Text>}
       </View>
 
       <View style={[st_.dock, { paddingBottom: insets.bottom + 10 }]}>

@@ -131,16 +131,32 @@ export function parseCommand(original) {
   return { type: 'text', text: original.trim() };
 }
 
-// Converte la punteggiatura detta a parole dentro il testo ("ciao virgola come stai")
+// Converte la punteggiatura detta a parole dentro il testo ("ciao virgola come stai punto interrogativo").
+// Le parole che possono avere un senso normale ("punto", "due punti", "trattino") valgono come
+// punteggiatura solo in fondo alla frase detta; le altre ovunque.
+const ANYWHERE = ['punto e virgola', 'punto interrogativo', 'punto esclamativo', 'virgola', 'apri virgolette', 'chiudi virgolette',
+  'apri parentesi', 'chiudi parentesi', 'puntini di sospensione'];
+const AT_END = ['due punti', 'punto', 'puntini', 'trattino'];
+
 export function applySpokenPunctuation(text) {
-  let s = ' ' + text + ' ';
-  const keys = Object.keys(PUNCTUATION).sort((a, b) => b.length - a.length);
-  for (const k of keys) {
-    s = s.replace(new RegExp(`[\\s,]+${k}[\\s,.]+`, 'gi'), (match) => {
+  let s = ' ' + text.trim() + ' ';
+  for (const k of ANYWHERE) {
+    s = s.replace(new RegExp(`[\\s,]+${k}(?=[\\s,.]|$)[\\s,.]*`, 'gi'), () => {
       const ch = PUNCTUATION[k];
-      if (ch === '(' || (k === 'apri virgolette')) return ' ' + ch;
-      return ch + ' ';
+      return ch === '(' || k === 'apri virgolette' ? ' ' + ch : ch + ' ';
     });
   }
-  return s.replace(/\s+/g, ' ').trim();
+  for (const k of AT_END) {
+    s = s.replace(new RegExp(`[\\s,]+${k}[\\s.]*$`, 'i'), PUNCTUATION[k].trim() + ' ');
+  }
+  // maiuscola dopo il punto
+  s = s.replace(/([.!?…]\s+)(\p{Ll})/gu, (_, a, c) => a + c.toUpperCase());
+  return s.replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').trim();
+}
+
+// "… punto e a capo" / "… a capo" in fondo a una frase dettata: testo + nuovo paragrafo
+export function splitTrailingNewline(text) {
+  const m = text.match(/^(.*?)[\s,]*(?:(punto) e )?a capo[.!]?\s*$/i);
+  if (!m || !m[1].trim()) return { text, newParagraph: false };
+  return { text: m[1].trim() + (m[2] ? '.' : ''), newParagraph: true };
 }

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Foldoki",
     "slug": "foldoki-voce",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -11,7 +11,9 @@
       "bundleIdentifier": "it.foldoki.voce",
       "supportsTablet": true,
       "infoPlist": {
-        "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true },
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        },
         "NSLocalNetworkUsageDescription": "Foldoki usa la rete locale per inviare le bozze al programma Foldoki Editor sul computer.",
         "NSCameraUsageDescription": "Foldoki usa la fotocamera per inquadrare il codice di abbinamento mostrato da Foldoki Editor.",
         "NSMicrophoneUsageDescription": "Foldoki usa il microfono per la dettatura.",
@@ -26,18 +28,42 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "permissions": ["android.permission.RECORD_AUDIO", "android.permission.CAMERA"]
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA"
+      ]
     },
-    "web": { "favicon": "./assets/favicon.png" },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
     "plugins": [
       "expo-sharing",
-      ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }],
-      ["expo-camera", { "cameraPermission": "Foldoki usa la fotocamera per inquadrare il codice di abbinamento mostrato da Foldoki Editor.", "recordAudioAndroid": false }],
-      ["expo-speech-recognition", {
-        "microphonePermission": "Foldoki usa il microfono per la dettatura.",
-        "speechRecognitionPermission": "Foldoki trascrive la tua voce in testo.",
-        "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox", "com.google.android.as"]
-      }]
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Foldoki usa la fotocamera per inquadrare il codice di abbinamento mostrato da Foldoki Editor.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Foldoki usa il microfono per la dettatura.",
+          "speechRecognitionPermission": "Foldoki trascrive la tua voce in testo.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as"
+          ]
+        }
+      ]
     ]
   }
 }

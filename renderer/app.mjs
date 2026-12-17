@@ -2,7 +2,7 @@
 import { Editor } from './editor.mjs';
 import { Reader } from './tts.mjs';
 import { Dictation } from './asr.mjs';
-import { parseCommand, isHallucination, applySpokenPunctuation } from '../src/shared/commands.mjs';
+import { parseCommand, isHallucination, applySpokenPunctuation, splitTrailingNewline } from '../src/shared/commands.mjs';
 import { formatCitation, describe, DEFAULT_CITATION } from '../src/shared/citation.mjs';
 import { DEFAULT_TYPO } from '../src/shared/typography.mjs';
 import { paginate, FORMATS } from './paginate.mjs';
@@ -239,7 +239,9 @@ async function run(cmd, raw = '') {
     case 'text': {
       editor.restoreSelection();
       let t = settings.asr.spokenPunctuation ? applySpokenPunctuation(cmd.text) : cmd.text;
-      editor.insertText(t);
+      const sp = splitTrailingNewline(t);   // «… punto e a capo»
+      editor.insertText(sp.text);
+      if (sp.newParagraph) editor.newParagraph();
       break;
     }
     case 'punctuation': editor.insertPunctuation(cmd.char); break;
