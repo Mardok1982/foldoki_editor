@@ -43,15 +43,18 @@ npm run dist:win   # installer per Windows
 
 ## Correzione con LanguageTool (locale)
 
-Su Mac si installa una volta sola con [Homebrew](https://brew.sh):
+L'installabile per Mac **contiene già** LanguageTool (solo la parte italiana) e una versione ridotta di Java:
+non c'è niente da installare. Il correttore parte da solo in sottofondo all'apertura del programma e si chiude con lui.
+Il testo non esce dal computer.
+
+Per lo sviluppo (`npm start`) si prepara una copia locale con:
 
 ```bash
-brew install languagetool
+scripts/prepare-languagetool.sh     # LanguageTool solo italiano in vendor/languagetool
+scripts/prepare-jre-mac.sh          # Java ridotto in vendor/jre-arm64 e vendor/jre-x64 (su Mac)
 ```
 
-Non serve altro: quando premi **Correggi**, Foldoki Editor avvia LanguageTool da solo (la prima volta ci mette qualche secondo).
-Se preferisci tenerlo sempre acceso: `brew services start languagetool`.
-L'indirizzo (predefinito `http://localhost:8081`) si cambia in *Impostazioni › LanguageTool*. Il testo non esce dal computer.
+In alternativa va bene anche LanguageTool installato con Homebrew (`brew install languagetool`).
 
 ## Voci di rilettura
 
@@ -125,5 +128,5 @@ node tests/test-commands.mjs              # interpretazione dei comandi vocali
 
 ## Licenze dei componenti
 
-Electron (MIT), transformers.js (Apache 2.0), modelli Whisper (MIT), ws (MIT), LanguageTool (LGPL 2.1).
+Electron (MIT), transformers.js (Apache 2.0), modelli Whisper (MIT), ws (MIT), LanguageTool (LGPL 2.1, licenza inclusa nella sua cartella), Java Eclipse Temurin (GPLv2 con Classpath Exception).
 Tutti permettono l'uso commerciale. Le voci sono quelle già incluse nel sistema operativo.

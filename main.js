@@ -118,6 +118,7 @@ app.whenReady().then(async () => {
 
   createWindow();
   startWebSocket();
+  setTimeout(() => ensureLanguageTool(settings.languageTool.url.replace(/\/$/, '')).catch(() => {}), 3000);
   if (process.env.EV_TEST) require('./tests/electron-test.js')(win, mods);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
@@ -167,10 +168,22 @@ ipcMain.handle('sbn:search', async (_e, criteria) => {
 
 // ---------- LanguageTool ----------
 // Se il server non risponde e LanguageTool è installato con Homebrew, lo avviamo noi.
-const LT_BINARIES = [
-  '/opt/homebrew/opt/languagetool/bin/languagetool-server', // Mac Apple Silicon
-  '/usr/local/opt/languagetool/bin/languagetool-server',    // Mac Intel
-];
+// 1) LanguageTool incluso nell'app (Java ridotto + solo italiano)  2) copia di sviluppo in vendor/  3) Homebrew
+function findLanguageTool() {
+  const roots = [process.resourcesPath, path.join(ROOT, 'vendor')].filter(Boolean);
+  for (const r of roots) {
+    const jars = [path.join(r, 'languagetool', 'languagetool-server.jar')];
+    const javas = [path.join(r, 'jre', 'bin', 'java'), path.join(r, `jre-${process.arch}`, 'bin', 'java')];
+    const java = javas.find((j) => fs.existsSync(j));
+    if (java && fs.existsSync(jars[0])) {
+      return { cmd: java, args: (port) => ['-Xmx512m', '-cp', jars[0], 'org.languagetool.server.HTTPServer', '--port', port, '--allow-origin'] };
+    }
+  }
+  for (const bin of ['/opt/homebrew/opt/languagetool/bin/languagetool-server', '/usr/local/opt/languagetool/bin/languagetool-server']) {
+    if (fs.existsSync(bin)) return { cmd: bin, args: (port) => ['--port', port, '--allow-origin'] };
+  }
+  return null;
+}
 let ltProcess = null;
 
 async function ltAlive(base) {
@@ -184,18 +197,15 @@ async function ensureLanguageTool(base) {
   if (await ltAlive(base)) return;
   const url = new URL(base);
   if (!['localhost', '127.0.0.1'].includes(url.hostname)) throw new Error(`LanguageTool non risponde su ${base}`);
-  const bin = LT_BINARIES.find((b) => fs.existsSync(b));
-  if (!bin) {
+  const lt = findLanguageTool();
+  if (!lt) {
     const err = new Error('LanguageTool non è installato');
     err.code = 'LT_MISSING';
     throw err;
   }
   if (!ltProcess) {
     const { spawn } = require('node:child_process');
-    const conf = bin.replace(/opt\/languagetool\/bin\/languagetool-server$/, 'etc/languagetool/server.properties');
-    const args = ['--port', url.port || '8081', '--allow-origin'];
-    if (fs.existsSync(conf)) args.unshift('--config', conf);
-    ltProcess = spawn(bin, args, { stdio: 'ignore' });
+    ltProcess = spawn(lt.cmd, lt.args(url.port || '8081'), { stdio: 'ignore' });
     ltProcess.on('exit', () => { ltProcess = null; });
     win?.webContents.send('lt:starting');
   }

@@ -19,10 +19,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: LanguageTool (solo italiano) e Java ridotto
+        run: |
+          scripts/prepare-languagetool.sh vendor/languagetool
+          scripts/prepare-jre-mac.sh
       - name: Crea i .dmg (Apple Silicon e Intel)
         run: npx electron-builder --mac dmg --arm64 --x64 --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Prova il correttore incluso nell'app (Apple Silicon)
+        run: |
+          APP="$(ls -d dist/mac-arm64/*.app)"
+          scripts/test-languagetool.sh "$APP/Contents/Resources/jre/bin/java" "$APP/Contents/Resources/languagetool"
       - uses: actions/upload-artifact@v4
         with:
           name: foldoki-editor-mac

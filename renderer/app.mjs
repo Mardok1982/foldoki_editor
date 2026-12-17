@@ -305,7 +305,7 @@ async function checkText(spoken = false) {
     const res = await api.ltCheck(texts.join('\n\n'));
     if (res.missing) {
       $('#ltInfo').className = 'info error';
-      $('#ltInfo').innerHTML = 'Il correttore LanguageTool non è installato. Si installa una volta sola: apri il Terminale e scrivi<br><code>brew install languagetool</code><br>Poi premi di nuovo «Correggi»: Foldoki Editor lo avvia da solo.';
+      $('#ltInfo').innerHTML = 'Il correttore non è stato trovato. Reinstalla Foldoki Editor dall\'ultimo .dmg (lo contiene già), oppure installalo dal Terminale con<br><code>brew install languagetool</code>';
       if (spoken) say('Il correttore non è installato.');
       return;
     }
