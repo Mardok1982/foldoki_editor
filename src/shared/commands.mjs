@@ -120,6 +120,7 @@ export function parseCommand(original) {
   if (/^(salva|salva il (testo|documento))$/.test(t)) return { type: 'save' };
   if (/^esporta( per indesign)?$/.test(t)) return { type: 'export' };
   if (/^(invia|manda) a indesign$/.test(t)) return { type: 'pushIndesign' };
+  if (/^(invia|manda|passa)( la bozza| il testo)? al (computer|mac|pc)$/.test(t)) return { type: 'sendToComputer' };
   if (/^(pulizia tipografica|sistema la tipografia)$/.test(t)) return { type: 'typography' };
 
   if (/^(mostra (le )?pagine|vista pagine|impagina(to)?|anteprima)$/.test(t)) return { type: 'view', view: 'pages' };

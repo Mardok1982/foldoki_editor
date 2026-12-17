@@ -111,6 +111,19 @@ Le parti tra asterischi vanno in corsivo; i campi vuoti si eliminano da soli con
 Le citazioni ripetute diventano «Ibid.» (o «Ivi») se la nota precedente cita la stessa opera,
 oppure la forma breve «Calvino, *Lezioni americane* cit.» se l'opera è già citata prima.
 
+## App per telefono (cartella `mobile/`)
+
+**Foldoki** per Android e iPhone: detti quando sei in giro, correggi a voce con gli stessi comandi del computer,
+cerchi su SBN e inserisci le citazioni in nota. Arrivato al computer, **Invia** passa la bozza a Foldoki Editor
+sulla stessa rete Wi-Fi (scheda **Telefono**: la prima volta si inquadra il codice QR). In alternativa si condivide il file `.evoc`.
+
+- Dettatura e voci: quelle del telefono (gratuite; il riconoscimento avviene sul telefono quando il sistema lo permette).
+- Comandi vocali, regole di correzione, citazioni e modello del documento sono **lo stesso codice** del computer (`src/shared/`).
+- Android: l'APK si costruisce con il workflow «App Android» e si trova nella pagina Release.
+- iPhone: si costruisce dallo stesso progetto (Expo) con l'account sviluppatore Apple.
+
+Sviluppo: `cd mobile && npm install && npx expo run:android` (o `run:ios` su Mac con Xcode).
+
 ## Struttura
 
 ```
@@ -118,7 +131,8 @@ main.js                 processo principale: finestre, SBN, LanguageTool, file, 
 preload.js              ponte sicuro tra interfaccia e processo principale
 renderer/               interfaccia: editor, dettatura, comandi vocali, voci
 src/sbn/                client Z39.50, lettura UNIMARC/MARC21
-src/shared/             citazioni, pulizia tipografica, esportazione ICML
+src/shared/             codice comune computer/telefono: comandi vocali, regole, citazioni, SBN, tipografia, ICML
+mobile/                 app per telefono (Expo / React Native)
 indesign-panel/         pannello UXP per InDesign
 tests/                  test automatici
 ```

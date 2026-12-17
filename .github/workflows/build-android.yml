@@ -1,0 +1,51 @@
+name: App Android
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci
+      - name: Test del codice comune
+        working-directory: .
+        run: node tests/test-docmodel.mjs && node tests/test-italian-rules.mjs && node tests/test-commands.mjs > /dev/null
+      - name: Genera il progetto Android
+        run: npx expo prebuild --platform android --no-install
+      - name: Compila l'APK
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+      - name: Versione
+        id: ver
+        run: echo "v=$(node -p "require('./app.json').expo.version")" >> "$GITHUB_OUTPUT"
+      - name: Rinomina
+        run: cp android/app/build/outputs/apk/release/app-release.apk "Foldoki-${{ steps.ver.outputs.v }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: foldoki-android
+          path: mobile/Foldoki-*.apk
+      - name: Pubblica nella pagina Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: telefono-v${{ steps.ver.outputs.v }}
+          target_commitish: ${{ github.sha }}
+          name: Foldoki per telefono ${{ steps.ver.outputs.v }} (Android)
+          files: mobile/Foldoki-*.apk
+          body: |
+            App Foldoki per Android. Sul telefono: scarica il file .apk e aprilo; Android chiede di consentire l'installazione da questa fonte.
+            Per collegarla al computer serve Foldoki Editor 0.4.0 o successivo (scheda «Telefono»).

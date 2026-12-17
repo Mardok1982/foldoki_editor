@@ -122,7 +122,7 @@ function updateInfo(doc) {
   for (const p of doc.paragraphs) for (const r of p.runs) {
     if (r.note) notes++; else words += (r.text.match(/\S+/g) || []).length;
   }
-  $('#pageInfo').textContent = `${words} parole · ${notes} note`;
+  $('#pageInfo').textContent = `${words} ${words === 1 ? 'parola' : 'parole'} · ${notes} ${notes === 1 ? 'nota' : 'note'}`;
 }
 function setView(v) {
   view = v;
@@ -513,7 +513,7 @@ function renderDrafts(list) {
   $('#phoneCount').textContent = list.length || '';
   $('#phoneInfo').textContent = list.length ? 'Bozze ricevute dal telefono:' : 'Nessuna bozza ricevuta per ora.';
   $('#drafts').innerHTML = list.map((d) => `<li><div class="cit">${esc(d.title)}</div>
-    <div class="meta">${esc(d.device)} · ${new Date(d.receivedAt).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })} · ${d.words} parole · ${d.notes} note</div>
+    <div class="meta">${esc(d.device)} · ${new Date(d.receivedAt).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })} · ${d.words} ${d.words === 1 ? 'parola' : 'parole'} · ${d.notes} ${d.notes === 1 ? 'nota' : 'note'}</div>
     <div class="row"><button data-open="${esc(d.id)}">Apri</button><button data-append="${esc(d.id)}">Aggiungi in fondo</button><button data-del="${esc(d.id)}" class="ghost">Elimina</button></div></li>`).join('');
 }
 $('#drafts').addEventListener('click', async (e) => {

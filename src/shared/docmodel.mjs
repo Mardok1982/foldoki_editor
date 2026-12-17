@@ -194,21 +194,26 @@ export function replaceLast(doc, cur, from, to) {
   return null;
 }
 
-// sostituisce un tratto del testo semplice di un paragrafo (per le correzioni)
-export function replaceRange(doc, pi, start, len, rep) {
-  const d = clone(doc);
-  const runs = d.paragraphs[pi].runs;
+// sostituisce un tratto del testo semplice di un elenco di run (per le correzioni); true se riuscito
+export function replaceInRuns(runs, start, len, rep) {
   let pos = 0;
   for (const r of runs) {
     if (r.note) continue;
     const end = pos + r.text.length;
     if (start >= pos && start + len <= end) {
       r.text = r.text.slice(0, start - pos) + rep + r.text.slice(start - pos + len);
-      return d;
+      return true;
     }
     pos = end;
   }
-  return null;
+  return false;
+}
+
+// nel paragrafo pi (o nella nota numero `note`, se indicata)
+export function replaceRange(doc, pi, start, len, rep, note = null) {
+  const d = clone(doc);
+  const runs = note ? notesOf(d)[note - 1]?.note.runs : d.paragraphs[pi]?.runs;
+  return runs && replaceInRuns(runs, start, len, rep) ? d : null;
 }
 
 // ---------- Esecuzione di un comando vocale ----------
