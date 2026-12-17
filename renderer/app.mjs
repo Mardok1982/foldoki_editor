@@ -5,6 +5,7 @@ import { Dictation } from './asr.mjs';
 import { parseCommand, isHallucination, applySpokenPunctuation } from './commands.mjs';
 import { formatCitation, describe, DEFAULT_CITATION } from '../src/shared/citation.mjs';
 import { DEFAULT_TYPO } from '../src/shared/typography.mjs';
+import { paginate, FORMATS } from './paginate.mjs';
 
 const $ = (s) => document.querySelector(s);
 const api = window.api;
@@ -12,6 +13,7 @@ const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 
 let settings = await api.getSettings();
 let filePath = null;
+if (api.platform === 'darwin') document.body.classList.add('mac');
 
 // ---------- Stato ----------
 function setStatus(text, error = false) {
@@ -29,6 +31,8 @@ const editor = new Editor($('#editor'), $('#notes'), {
   onChange: debounce(() => {
     const doc = editor.toDoc();
     api.updateDoc(doc);
+    updateInfo(doc);
+    if (view === 'pages') renderPages(doc);
     try { localStorage.setItem('ev-autosave', JSON.stringify({ doc, filePath })); } catch { /* ignora */ }
   }, 400),
 });
@@ -53,6 +57,52 @@ document.addEventListener('selectionchange', () => {
 $('#styleSel').addEventListener('change', (e) => { editor.setStyle(e.target.value); editor.restoreSelection(); });
 $('#italicBtn').addEventListener('click', () => { editor.restoreSelection(); document.execCommand('italic'); });
 $('#noteBtn').addEventListener('click', () => { const id = editor.insertNote([]); editor.focusNote(id); });
+
+// ---------- Vista: scrittura / pagine ----------
+let view = 'write';
+const styleKeyOf = (name) => (Object.entries(settings.styles).find(([k, v]) => v === name && ['body', 'h1', 'h2', 'quote'].includes(k)) || ['body'])[0];
+
+function applyFormat() {
+  const f = FORMATS[settings.layout?.format] || FORMATS['15x23'];
+  document.documentElement.style.setProperty('--page-w', f.w * 37.8 + 'px');
+  document.documentElement.style.setProperty('--page-h', f.h * 37.8 + 'px');
+}
+$('#formatSel').innerHTML = Object.entries(FORMATS).map(([k, f]) => `<option value="${k}">${f.label}</option>`).join('');
+$('#formatSel').value = settings.layout?.format || '15x23';
+$('#formatSel').addEventListener('change', async (e) => {
+  settings = await api.setSettings({ ...settings, layout: { ...settings.layout, format: e.target.value } });
+  applyFormat();
+  if (view === 'pages') renderPages();
+});
+applyFormat();
+
+let pagesToken = 0;
+async function renderPages(doc = editor.toDoc()) {
+  const token = ++pagesToken;
+  // l'anteprima mostra il testo già sistemato come arriverà a InDesign (« », ’, spazi…)
+  const clean = await api.cleanTypography(doc);
+  if (token !== pagesToken || view !== 'pages') return;
+  const top = $('#paperWrap').scrollTop;
+  const n = paginate($('#pages'), clean, { format: settings.layout?.format, styleKeyOf });
+  $('#paperWrap').scrollTop = top;
+  $('#pageInfo').textContent = `${n} ${n === 1 ? 'pagina' : 'pagine'} · ${FORMATS[settings.layout?.format || '15x23'].label}`;
+}
+function updateInfo(doc) {
+  if (view === 'pages') return;
+  let words = 0, notes = 0;
+  for (const p of doc.paragraphs) for (const r of p.runs) {
+    if (r.note) notes++; else words += (r.text.match(/\S+/g) || []).length;
+  }
+  $('#pageInfo').textContent = `${words} parole · ${notes} note`;
+}
+function setView(v) {
+  view = v;
+  document.querySelectorAll('#viewSeg button').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+  $('#sheet').hidden = v !== 'write';
+  $('#pages').hidden = v !== 'pages';
+  if (v === 'pages') renderPages(); else { updateInfo(editor.toDoc()); editor.restoreSelection(); }
+}
+document.querySelectorAll('#viewSeg button').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 
 // ---------- Rilettura ----------
 const reader = new Reader();
@@ -140,11 +190,14 @@ const LABELS = {
   sbnSearch: 'Ricerca SBN', insertCitation: 'Citazione', deleteLastWord: 'Cancella parola', deleteLastSentence: 'Cancella frase',
   deleteParagraph: 'Cancella paragrafo', undo: 'Annulla', redo: 'Ripristina', replace: 'Sostituisci', read: 'Rileggi', stop: 'Stop',
   voice: 'Voce', check: 'Correggi', acceptCorrection: 'Accetta', ignoreCorrection: 'Ignora', heading: 'Titolo', style: 'Stile',
-  italic: 'Corsivo', save: 'Salva', export: 'Esporta', pushIndesign: 'Invia a InDesign', typography: 'Pulizia tipografica', punctuation: 'Punteggiatura',
+  italic: 'Corsivo', view: 'Vista', save: 'Salva', export: 'Esporta', pushIndesign: 'Invia a InDesign', typography: 'Pulizia tipografica', punctuation: 'Punteggiatura',
 };
+
+const NO_EDIT = ['read', 'stop', 'voice', 'view', 'sbnSearch', 'check', 'save', 'export', 'pushIndesign'];
 
 async function run(cmd, raw = '') {
   showHeard(raw, LABELS[cmd.type] || cmd.type);
+  if (view === 'pages' && !NO_EDIT.includes(cmd.type)) setView('write');
   switch (cmd.type) {
     case 'text': {
       editor.restoreSelection();
@@ -180,6 +233,7 @@ async function run(cmd, raw = '') {
     case 'export': await exportIcml(); break;
     case 'pushIndesign': await pushIndesign(); break;
     case 'typography': await typography(); break;
+    case 'view': setView(cmd.view); break;
   }
 }
 
@@ -386,6 +440,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'F3') { e.preventDefault(); read(e.shiftKey ? 'paragraph' : 'all'); }
   else if (e.key === 'F4') { e.preventDefault(); checkText(); }
   else if (e.key === 'Escape') reader.stop();
+  else if ((e.ctrlKey || e.metaKey) && (e.key === '1' || e.key === '2')) { e.preventDefault(); setView(e.key === '1' ? 'write' : 'pages'); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n' && !e.shiftKey) { e.preventDefault(); const id = editor.insertNote([]); editor.focusNote(id); }
 });
 
@@ -467,6 +522,7 @@ $('#settingsForm').addEventListener('submit', async (e) => {
     typography: { quotes: f.quotes.value, dash: f.dash.checked, ellipsis: f.ellipsis.checked, apostrophe: f.apostrophe.checked, nbsp: f.nbsp.checked, accents: f.accents.checked },
     styles: { body: f.stBody.value, h1: f.stH1.value, h2: f.stH2.value, quote: f.stQuote.value, noteParagraph: f.stNote.value, italic: f.stItalic.value },
     languageTool: { ...settings.languageTool, url: f.ltUrl.value },
+    layout: settings.layout,
   });
   if (settings.asr.model !== oldModel) setStatus('Nuovo modello di dettatura: riavvia il programma per usarlo');
   else setStatus('Impostazioni salvate');

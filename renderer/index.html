@@ -2,64 +2,92 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; script-src 'self' app: 'wasm-unsafe-eval' blob:; worker-src 'self' app: blob:; connect-src 'self' app: blob: data: https:; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
-<title>Editor Vocale</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; script-src 'self' app: 'wasm-unsafe-eval' blob:; worker-src 'self' app: blob:; connect-src 'self' app: blob: data: https:; style-src 'self' 'unsafe-inline'; img-src 'self' app: data:">
+<title>Foldoki Editor</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="topbar">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+  <symbol id="i-para" viewBox="0 0 24 24"><path d="M14 4v16M18 4v16M18 4h-7.5a4.5 4.5 0 0 0 0 9H14"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/></symbol>
+  <symbol id="i-italic" viewBox="0 0 24 24"><path d="M10 5h8M6 19h8M14.5 5l-5 14"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 19h14M5 15.5h9"/><path d="M15 4.5h3.5V9"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 7h9M4 11.5h6M4 16h5"/><path d="m13 15 3 3 5-6"/></symbol>
+  <symbol id="i-typo" viewBox="0 0 24 24"><path d="M6 8.5c0-1.7 1-3 2.6-3.5M6 8.5h2.5v3H6zM13 8.5c0-1.7 1-3 2.6-3.5M13 8.5h2.5v3H13zM5 18h14"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M3.5 7.5v10a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5V9a1.5 1.5 0 0 0-1.5-1.5h-7L10 5H5a1.5 1.5 0 0 0-1.5 1.5z"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12 20 4l-4 16-4-7z"/><path d="m12 13 8-9"/></symbol>
+  <symbol id="i-write" viewBox="0 0 24 24"><rect x="6" y="3.5" width="12" height="17" rx="1"/><path d="M9 8h6M9 11h6M9 14h4"/></symbol>
+  <symbol id="i-pages" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="16" rx="1"/><rect x="13" y="4" width="8" height="16" rx="1"/><path d="M5 16h4M15 16h4"/></symbol>
+</svg>
+
+<header class="appbar">
   <div class="brand">
-    <span class="logo">EV</span>
+    <img src="assets/logo.png" alt="" class="logo">
+    <span class="appname">Foldoki Editor</span>
+    <span class="vsep"></span>
     <input id="docTitle" class="doc-title" value="Senza titolo" spellcheck="false" aria-label="Titolo del documento">
   </div>
 
-  <div class="voice-controls">
+  <div class="voice">
     <button id="micBtn" class="mic" title="Dettatura (F2)">
-      <span class="mic-dot"></span><span id="micLabel">Detta</span>
+      <span class="mic-ring"><svg><use href="#i-mic"/></svg></span><span id="micLabel">Detta</span>
     </button>
-    <div class="read-group">
-      <button id="readBtn" title="Rileggi tutto (F3)">▶ Rileggi</button>
-      <button id="readParaBtn" title="Rileggi il paragrafo (Maiusc+F3)">¶</button>
-      <button id="stopBtn" title="Ferma (Esc)">■</button>
-      <div class="seg" id="voiceSeg" role="radiogroup" aria-label="Voce">
-        <button data-v="0">1</button><button data-v="1">2</button><button data-v="2">3</button>
-      </div>
+    <div class="group">
+      <button id="readBtn" class="icon" title="Rileggi tutto (F3)"><svg><use href="#i-play"/></svg></button>
+      <button id="readParaBtn" class="icon" title="Rileggi il paragrafo (Maiusc+F3)"><svg><use href="#i-para"/></svg></button>
+      <button id="stopBtn" class="icon" title="Ferma (Esc)"><svg><use href="#i-stop"/></svg></button>
+    </div>
+    <span class="voice-label">Voce</span>
+    <div class="seg" id="voiceSeg" role="radiogroup" aria-label="Voce di lettura" title="Voce di lettura">
+      <button data-v="0">1</button><button data-v="1">2</button><button data-v="2">3</button>
     </div>
   </div>
 
-  <div class="right-tools">
-    <span id="idStatus" class="id-status" title="Pannello InDesign">InDesign: non collegato</span>
-    <button id="pushBtn" title="Segnala al pannello di InDesign che il testo è pronto">Invia a InDesign</button>
-    <button id="exportBtn" class="primary" title="Esporta ICML (Ctrl+E)">Esporta ICML</button>
+  <div class="right">
+    <span id="idStatus" class="id-status" title="Pannello InDesign">InDesign</span>
+    <button id="pushBtn" class="ghost" title="Segnala al pannello di InDesign che il testo è pronto"><svg><use href="#i-send"/></svg>Invia</button>
+    <button id="exportBtn" class="accent" title="Esporta ICML (Cmd+E)"><svg><use href="#i-export"/></svg>Esporta ICML</button>
   </div>
 </header>
 
-<div class="formatbar">
-  <select id="styleSel" title="Stile del paragrafo">
+<div class="controlbar">
+  <span class="cb-label">¶</span>
+  <select id="styleSel" title="Stile di paragrafo">
     <option value="body">Corpo</option>
     <option value="h1">Titolo 1</option>
     <option value="h2">Titolo 2</option>
     <option value="quote">Citazione</option>
   </select>
-  <button id="italicBtn" title="Corsivo (Ctrl+I)"><i>C</i></button>
-  <button id="noteBtn" title="Nuova nota (Ctrl+N)">+ Nota</button>
-  <span class="sep"></span>
-  <button id="checkBtn" title="Correggi con LanguageTool (F4)">Correggi</button>
-  <button id="typoBtn" title="Applica la pulizia tipografica al testo">Pulizia tipografica</button>
-  <span class="sep"></span>
-  <button id="openBtn">Apri</button>
-  <button id="saveBtn">Salva</button>
+  <button id="italicBtn" class="icon" title="Corsivo (Cmd+I)"><svg><use href="#i-italic"/></svg></button>
+  <button id="noteBtn" class="tool" title="Nuova nota a piè di pagina (Cmd+N)"><svg><use href="#i-note"/></svg>Nota</button>
+  <span class="vsep"></span>
+  <button id="checkBtn" class="tool" title="Correggi con LanguageTool (F4)"><svg><use href="#i-check"/></svg>Correggi</button>
+  <button id="typoBtn" class="tool" title="Virgolette, apostrofi, trattini, spazi"><svg><use href="#i-typo"/></svg>Tipografia</button>
+  <span class="vsep"></span>
+  <div class="seg view" id="viewSeg">
+    <button data-view="write" class="on" title="Scrittura"><svg><use href="#i-write"/></svg>Scrittura</button>
+    <button data-view="pages" title="Anteprima impaginata con note a piè di pagina"><svg><use href="#i-pages"/></svg>Pagine</button>
+  </div>
+  <select id="formatSel" title="Formato del libro"></select>
+  <span class="spacer"></span>
+  <button id="openBtn" class="icon" title="Apri (Cmd+O)"><svg><use href="#i-open"/></svg></button>
+  <button id="saveBtn" class="icon" title="Salva (Cmd+S)"><svg><use href="#i-save"/></svg></button>
 </div>
 
 <main class="workspace">
-  <section class="paper-wrap" id="paperWrap">
-    <div class="paper">
+  <section class="pasteboard" id="paperWrap">
+    <div class="sheet" id="sheet">
       <article id="editor" contenteditable="true" spellcheck="false"></article>
-      <aside id="notes" class="notes" aria-label="Note"></aside>
+      <aside id="notes" class="footnotes empty" aria-label="Note a piè di pagina"></aside>
     </div>
+    <div class="pages" id="pages" hidden></div>
   </section>
 
-  <aside class="sidebar">
+  <aside class="dock">
     <nav class="tabs">
       <button data-tab="sbn" class="active">Catalogo SBN</button>
       <button data-tab="lt">Correzioni <span id="ltCount" class="badge"></span></button>
@@ -72,7 +100,7 @@
         <input name="autore" placeholder="Autore">
         <input name="titolo" placeholder="Titolo">
         <input name="qualsiasi" placeholder="Parole qualsiasi">
-        <button class="primary">Cerca</button>
+        <button class="accent">Cerca nel catalogo</button>
       </form>
       <p class="hint">A voce: «Cerca in SBN autore Calvino titolo Lezioni americane», poi «Inserisci il primo pagina 45».</p>
       <div id="sbnInfo" class="info"></div>
@@ -111,8 +139,9 @@
         <tr><th colspan="2">Documento</th></tr>
         <tr><td>«Salva», «Esporta», «Invia a InDesign»</td><td></td></tr>
         <tr><td>«Pulizia tipografica»</td><td>virgolette, apostrofi, spazi…</td></tr>
+        <tr><td>«Mostra le pagine» / «Torna alla scrittura»</td><td>anteprima impaginata</td></tr>
       </table>
-      <p class="hint">Tasti: F2 microfono · F3 rileggi · Esc ferma · F4 correggi · Ctrl+N nota · Ctrl+I corsivo</p>
+      <p class="hint">Tasti: F2 microfono · F3 rileggi · Esc ferma · F4 correggi · Cmd+N nota · Cmd+I corsivo · Cmd+1/2 vista</p>
     </div>
 
     <div class="tab" id="tab-settings">
@@ -123,6 +152,7 @@
 
 <footer class="statusbar">
   <span id="heard" class="heard"></span>
+  <span id="pageInfo" class="page-info"></span>
   <span id="status" class="status">Pronto</span>
 </footer>
 

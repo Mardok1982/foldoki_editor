@@ -109,6 +109,9 @@ export function parseCommand(original) {
   if (/^(invia|manda) a indesign$/.test(t)) return { type: 'pushIndesign' };
   if (/^(pulizia tipografica|sistema la tipografia)$/.test(t)) return { type: 'typography' };
 
+  if (/^(mostra (le )?pagine|vista pagine|impagina(to)?|anteprima)$/.test(t)) return { type: 'view', view: 'pages' };
+  if (/^(torna alla scrittura|vista scrittura|mostra il testo|scrittura)$/.test(t)) return { type: 'view', view: 'write' };
+
   if (PUNCTUATION[t] !== undefined) return { type: 'punctuation', char: PUNCTUATION[t] };
 
   return { type: 'text', text: original.trim() };

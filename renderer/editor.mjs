@@ -73,7 +73,6 @@ export class Editor {
     });
     new MutationObserver(() => { this.ensureParagraph(); this.renderNotes(); this.onChange?.(); })
       .observe(this.root, { childList: true, subtree: true, characterData: true });
-    window.addEventListener('resize', () => this.layoutNotes());
   }
 
   ensureParagraph() {
@@ -338,7 +337,7 @@ export class Editor {
         el.innerHTML = `<span class="num"></span><div class="note-text" contenteditable="true" spellcheck="false"></div>`
           + (n.bid ? `<div class="bid" title="Codice SBN">${esc(n.bid)}</div>` : '');
         el.querySelector('.note-text').innerHTML = n.html;
-        el.querySelector('.note-text').addEventListener('input', (e) => { n.html = e.target.innerHTML; this.layoutNotes(); this.onChange?.(); });
+        el.querySelector('.note-text').addEventListener('input', (e) => { n.html = e.target.innerHTML; this.onChange?.(); });
         el.addEventListener('mouseenter', () => this.root.querySelector(`.fn[data-note-id="${id}"]`)?.classList.add('hl'));
         el.addEventListener('mouseleave', () => this.root.querySelector(`.fn[data-note-id="${id}"]`)?.classList.remove('hl'));
         this.notesCol.appendChild(el);
@@ -349,16 +348,8 @@ export class Editor {
   }
 
   layoutNotes() {
-    let minTop = 0;
-    const base = this.notesCol.getBoundingClientRect().top;
-    for (const el of this.notesCol.querySelectorAll('.note')) {
-      const marker = this.root.querySelector(`.fn[data-note-id="${el.dataset.id}"]`);
-      const top = marker ? marker.getBoundingClientRect().top - base - 4 : minTop;
-      const y = Math.max(top, minTop);
-      el.style.top = y + 'px';
-      minTop = y + el.offsetHeight + 8;
-    }
-    this.notesCol.style.minHeight = minTop + 'px';
+    // le note stanno sotto il testo, come note a piè di pagina
+    this.notesCol.classList.toggle('empty', !this.notesCol.querySelector('.note'));
   }
 
   // ---------- Modello ----------

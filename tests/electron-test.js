@@ -23,6 +23,12 @@ module.exports = (win, mods) => {
         'Sostituisci precisione con esattezza.',
         'Cerca in SBN autore Calvino titolo lezioni.',
       ];
+      const filler = 'Nella vita, scriveva, ci sono cose che non si possono dire se non con leggerezza, perché il peso delle parole rischia di schiacciare ciò che esse vorrebbero sollevare; e tuttavia la leggerezza non è superficialità, ma planare sulle cose dall\'alto, non avere macigni sul cuore.';
+      for (let k = 0; k < 9; k++) {
+        said.push('A capo.', filler + ' ' + filler);
+        if (k % 2 === 0) said.push('Nota: Si veda anche la lezione sulla rapidità, dove il tema ritorna con altre immagini e altri esempi tratti dalla tradizione.');
+        if (k === 4) said.push('A capo.', 'Sottotitolo: La rapidità.');
+      }
       for (const s of said) { await js(`window.__ev.handleSpeech(${JSON.stringify(s)}, {})`); await new Promise((r) => setTimeout(r, 300)); }
       await new Promise((r) => setTimeout(r, 1500));
       await js(`window.__ev.handleSpeech('Inserisci il primo pagina 45.', {})`);
@@ -35,8 +41,15 @@ module.exports = (win, mods) => {
       const clean = mods.typo.cleanDocument(doc, {});
       log(mods.icml.toPlainText(clean));
       fs.writeFileSync('/tmp/ev-test.icml', mods.icml.toIcml(clean));
-      const img = await win.webContents.capturePage();
-      fs.writeFileSync('/tmp/ev-screen.png', img.toPNG());
+      await js(`document.getElementById('paperWrap').scrollTop = 0`);
+      await new Promise((r) => setTimeout(r, 300));
+      fs.writeFileSync('/tmp/ev-screen.png', (await win.webContents.capturePage()).toPNG());
+      await js(`window.__ev.handleSpeech('Mostra le pagine.', {})`);
+      await new Promise((r) => setTimeout(r, 800));
+      log('pagine:', await js(`document.getElementById('pageInfo').textContent`));
+      await js(`document.getElementById('paperWrap').scrollTop = document.querySelectorAll('.bpage')[1].offsetTop - 20`);
+      await new Promise((r) => setTimeout(r, 300));
+      fs.writeFileSync('/tmp/ev-pages.png', (await win.webContents.capturePage()).toPNG());
       log('screenshot salvato');
     } catch (e) { log('ERRORE', e.message); }
     setTimeout(() => require('electron').app.exit(0), 500);

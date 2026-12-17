@@ -15,6 +15,13 @@ L'unica connessione esterna è quella al catalogo SBN (e il primo download del m
 | Citazioni | OPAC SBN via Z39.50 (opac.sbn.it, database `nopac`) | gratis |
 | InDesign | file ICML con note native + pannello UXP | gratis |
 
+## Interfaccia
+
+Interfaccia scura in stile InDesign. Il testo si scrive su una **pagina verticale** del formato del libro
+(14×21, 15×23, 17×24 o A5) con le **note a piè di pagina** sotto il testo.
+Il pulsante **Pagine** (o «Mostra le pagine», Cmd+2) mostra l'anteprima impaginata: il testo scorre su più pagine
+e ogni nota sta in fondo alla pagina in cui cade il richiamo, già con la tipografia finale, come in InDesign.
+
 ## Avvio
 
 Serve [Node.js](https://nodejs.org) 20 o successivo.

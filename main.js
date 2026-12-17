@@ -42,6 +42,7 @@ const DEFAULT_SETTINGS = {
   asr: { model: 'onnx-community/whisper-small', continuous: true, spokenPunctuation: false, silenceMs: 1200 },
   voices: { slots: ['', '', ''], active: 0, rate: 1, readNotes: false },
   citation: {},
+  layout: { format: '15x23' },
   typography: {},
   styles: { body: 'Corpo', h1: 'Titolo 1', h2: 'Titolo 2', quote: 'Citazione', noteParagraph: 'Note', italic: 'Corsivo' },
 };
@@ -68,6 +69,9 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1400, height: 900, minWidth: 1000, minHeight: 600,
     title: 'Foldoki Editor',
+    backgroundColor: '#262626',
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    trafficLightPosition: { x: 14, y: 15 },
     webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
   win.loadURL('app://local/renderer/index.html');

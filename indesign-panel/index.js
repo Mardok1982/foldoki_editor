@@ -18,12 +18,12 @@ function connect() {
   try { ws = new WebSocket(`ws://127.0.0.1:${PORT}`); } catch (e) { return setTimeout(connect, 3000); }
   ws.onopen = () => {
     $('dot').className = 'dot on';
-    $('conn').textContent = 'Collegato a Editor Vocale';
+    $('conn').textContent = 'Collegato a Foldoki Editor';
     ws.send(JSON.stringify({ type: 'hello' }));
   };
   ws.onclose = () => {
     $('dot').className = 'dot';
-    $('conn').textContent = 'Editor Vocale non collegato (riprovo…)';
+    $('conn').textContent = 'Foldoki Editor non collegato (riprovo…)';
     setTimeout(connect, 3000);
   };
   ws.onerror = () => {};
@@ -41,10 +41,10 @@ connect();
 
 function requestDocument() {
   return new Promise((resolve, reject) => {
-    if (!ws || ws.readyState !== 1) return reject(new Error('Apri Editor Vocale sul computer.'));
+    if (!ws || ws.readyState !== 1) return reject(new Error('Apri Foldoki Editor sul computer.'));
     pendingResolve = resolve;
     ws.send(JSON.stringify({ type: 'getDocument' }));
-    setTimeout(() => { if (pendingResolve) { pendingResolve = null; reject(new Error('Nessuna risposta da Editor Vocale.')); } }, 5000);
+    setTimeout(() => { if (pendingResolve) { pendingResolve = null; reject(new Error('Nessuna risposta da Foldoki Editor.')); } }, 5000);
   });
 }
 
@@ -143,7 +143,7 @@ $('importBtn').addEventListener('click', async () => {
     const run = () => { try { result = importDocument(data, replaceAll); } catch (e) { failure = e; } };
     // un'unica operazione annullabile, se questa versione di InDesign lo permette
     if (indesign.ScriptLanguage && indesign.ScriptLanguage.UXPSCRIPT !== undefined) {
-      app.doScript(run, indesign.ScriptLanguage.UXPSCRIPT, [], indesign.UndoModes.ENTIRE_SCRIPT, 'Importa da Editor Vocale');
+      app.doScript(run, indesign.ScriptLanguage.UXPSCRIPT, [], indesign.UndoModes.ENTIRE_SCRIPT, 'Importa da Foldoki Editor');
     } else run();
     if (failure) throw failure;
     $('banner').className = 'banner';
@@ -155,7 +155,7 @@ $('importBtn').addEventListener('click', async () => {
 
 $('sendBtn').addEventListener('click', () => {
   try {
-    if (!ws || ws.readyState !== 1) throw new Error('Apri Editor Vocale sul computer.');
+    if (!ws || ws.readyState !== 1) throw new Error('Apri Foldoki Editor sul computer.');
     const s = app.selection && app.selection[0];
     if (!s) throw new Error('Seleziona del testo in InDesign.');
     const text = s.constructorName === 'TextFrame' ? s.parentStory.contents : s.contents;
