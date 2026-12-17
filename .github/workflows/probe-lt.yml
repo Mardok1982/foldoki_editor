@@ -1,0 +1,21 @@
+name: Prova LanguageTool
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - name: Scarica e analizza
+        run: |
+          curl -sSL -o lt.zip https://languagetool.org/download/LanguageTool-stable.zip
+          ls -la lt.zip
+          unzip -q lt.zip && D=$(ls -d LanguageTool-*/ | head -1) && echo "DIR=$D"
+          du -sh "$D"; ls -la "$D"
+          du -sh "$D"/* | sort -h | tail -15
+          ls "$D/libs" | head -80; ls "$D/libs" | wc -l
+          du -sh "$D/libs"/* | sort -h | tail -25
+          find "$D" -maxdepth 4 -type d -name it | head
+          ls "$D/org/languagetool/resource" 2>/dev/null | head -50
+          java -version
+          jdeps --print-module-deps --ignore-missing-deps --multi-release 21 -recursive --class-path "$D/libs/*" "$D/languagetool-server.jar" || true
