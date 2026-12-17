@@ -167,24 +167,68 @@ ipcMain.handle('sbn:search', async (_e, criteria) => {
 });
 
 // ---------- LanguageTool ----------
-// Se il server non risponde e LanguageTool è installato con Homebrew, lo avviamo noi.
 // 1) LanguageTool incluso nell'app (Java ridotto + solo italiano)  2) copia di sviluppo in vendor/  3) Homebrew
-function findLanguageTool() {
-  const roots = [process.resourcesPath, path.join(ROOT, 'vendor')].filter(Boolean);
-  for (const r of roots) {
-    const jars = [path.join(r, 'languagetool', 'languagetool-server.jar')];
-    const javas = [path.join(r, 'jre', 'bin', 'java'), path.join(r, `jre-${process.arch}`, 'bin', 'java')];
-    const java = javas.find((j) => fs.existsSync(j));
-    if (java && fs.existsSync(jars[0])) {
-      return { cmd: java, args: (port) => ['-Xmx512m', '-cp', jars[0], 'org.languagetool.server.HTTPServer', '--port', port, '--allow-origin'] };
+const { execFile, spawn } = require('node:child_process');
+const ltLogFile = () => path.join(app.getPath('userData'), 'languagetool.log');
+
+// Su Mac i file scaricati da internet sono "in quarantena" e macOS blocca il Java interno
+// in silenzio. Alla prima apertura copiamo il correttore nella cartella dell'app (Application
+// Support) e togliamo la quarantena dalla copia: funziona anche se l'app è in sola lettura.
+async function prepareBundledRuntime(src) {
+  if (process.platform !== 'darwin' || !app.isPackaged) return src;
+  const dest = path.join(app.getPath('userData'), 'runtime', app.getVersion());
+  const ok = path.join(dest, '.pronto');
+  if (!fs.existsSync(ok)) {
+    fs.rmSync(path.join(app.getPath('userData'), 'runtime'), { recursive: true, force: true });
+    // elenco dei file, per mostrare l'avanzamento della copia
+    const files = [];
+    const walk = (dir, rel = '') => {
+      for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+        const r = path.join(rel, e.name);
+        if (e.isDirectory()) walk(dir, r);
+        else files.push({ dir, rel: r, link: e.isSymbolicLink(), size: e.isSymbolicLink() ? 0 : fs.statSync(path.join(dir, r)).size });
+      }
+    };
+    walk(path.join(src, 'jre'));
+    walk(path.join(src, 'languagetool'));
+    const total = files.reduce((a, f) => a + f.size, 0) || 1;
+    let done = 0, lastSent = 0;
+    for (const f of files) {
+      const to = path.join(dest, path.basename(f.dir), f.rel);
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      if (f.link) fs.symlinkSync(fs.readlinkSync(path.join(f.dir, f.rel)), to);
+      else await fs.promises.copyFile(path.join(f.dir, f.rel), to);
+      done += f.size;
+      if (done - lastSent > total / 100 || done === total) {
+        lastSent = done;
+        win?.webContents.send('lt:status', { state: 'preparing', text: 'Preparo il correttore (solo la prima volta)', progress: done / total });
+      }
     }
+    await new Promise((r) => execFile('/usr/bin/xattr', ['-dr', 'com.apple.quarantine', dest], () => r()));
+    fs.chmodSync(path.join(dest, 'jre', 'bin', 'java'), 0o755);
+    fs.writeFileSync(ok, new Date().toISOString());
+  }
+  return dest;
+}
+
+async function findLanguageTool() {
+  const roots = [process.resourcesPath, path.join(ROOT, 'vendor')].filter(Boolean);
+  for (let r of roots) {
+    const hasJava = fs.existsSync(path.join(r, 'jre', 'bin', 'java')) || fs.existsSync(path.join(r, `jre-${process.arch}`, 'bin', 'java'));
+    if (!hasJava || !fs.existsSync(path.join(r, 'languagetool', 'languagetool-server.jar'))) continue;
+    if (r === process.resourcesPath) r = await prepareBundledRuntime(r);
+    const java = [path.join(r, 'jre', 'bin', 'java'), path.join(r, `jre-${process.arch}`, 'bin', 'java')].find((j) => fs.existsSync(j));
+    const jar = path.join(r, 'languagetool', 'languagetool-server.jar');
+    return { cmd: java, args: (port) => ['-Xmx512m', '-Djava.awt.headless=true', '-cp', jar, 'org.languagetool.server.HTTPServer', '--port', port, '--allow-origin'] };
   }
   for (const bin of ['/opt/homebrew/opt/languagetool/bin/languagetool-server', '/usr/local/opt/languagetool/bin/languagetool-server']) {
     if (fs.existsSync(bin)) return { cmd: bin, args: (port) => ['--port', port, '--allow-origin'] };
   }
   return null;
 }
+
 let ltProcess = null;
+let ltStarting = null;
 
 async function ltAlive(base) {
   try {
@@ -193,27 +237,54 @@ async function ltAlive(base) {
   } catch { return false; }
 }
 
-async function ensureLanguageTool(base) {
+function logTail() {
+  try { return fs.readFileSync(ltLogFile(), 'utf8').trim().split('\n').slice(-6).join('\n'); } catch { return ''; }
+}
+
+async function startLanguageTool(base) {
   if (await ltAlive(base)) return;
   const url = new URL(base);
   if (!['localhost', '127.0.0.1'].includes(url.hostname)) throw new Error(`LanguageTool non risponde su ${base}`);
-  const lt = findLanguageTool();
+  const lt = await findLanguageTool();
   if (!lt) {
     const err = new Error('LanguageTool non è installato');
     err.code = 'LT_MISSING';
     throw err;
   }
+  win?.webContents.send('lt:status', { state: 'starting', text: 'Avvio il correttore', progress: 0 });
+  let exitInfo = null;
   if (!ltProcess) {
-    const { spawn } = require('node:child_process');
-    ltProcess = spawn(lt.cmd, lt.args(url.port || '8081'), { stdio: 'ignore' });
-    ltProcess.on('exit', () => { ltProcess = null; });
-    win?.webContents.send('lt:starting');
+    const log = fs.openSync(ltLogFile(), 'w');
+    ltProcess = spawn(lt.cmd, lt.args(url.port || '8081'), { stdio: ['ignore', log, log] });
+    ltProcess.on('error', (e) => { exitInfo = e.message; });
+    ltProcess.on('exit', (code, signal) => { exitInfo = exitInfo || `uscito (codice ${code ?? signal})`; ltProcess = null; });
   }
-  for (let i = 0; i < 60; i++) {           // al primo avvio Java può metterci qualche secondo
+  for (let i = 0; i < 90; i++) {
     if (await ltAlive(base)) return;
+    // Java non dice quanto manca: stima su ~20 secondi, senza mai arrivare al 100%
+    win?.webContents.send('lt:status', { state: 'starting', text: 'Avvio il correttore', progress: Math.min(0.95, 1 - Math.exp(-i / 8)) });
+    if (exitInfo) {
+      const tail = logTail();
+      const blocked = /killed|SIGKILL|9\)/.test(exitInfo) ? ' macOS ha bloccato Java.' : '';
+      throw new Error(`Il correttore si è fermato: ${exitInfo}.${blocked}${tail ? '\n' + tail : ''}`);
+    }
     await new Promise((r) => setTimeout(r, 1000));
   }
-  throw new Error('LanguageTool non si è avviato in tempo');
+  throw new Error('Il correttore non si è avviato in 90 secondi.' + (logTail() ? '\n' + logTail() : ''));
+}
+
+// una sola partenza alla volta; l'esito va sempre all'interfaccia
+function ensureLanguageTool(base) {
+  if (!ltStarting) {
+    ltStarting = startLanguageTool(base)
+      .then(() => win?.webContents.send('lt:status', { state: 'ready', text: 'Correttore pronto.' }))
+      .catch((e) => {
+        win?.webContents.send('lt:status', { state: e.code === 'LT_MISSING' ? 'missing' : 'error', text: e.message });
+        throw e;
+      })
+      .finally(() => { ltStarting = null; });
+  }
+  return ltStarting;
 }
 app.on('will-quit', () => { try { ltProcess?.kill(); } catch { /* ignora */ } });
 

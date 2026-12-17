@@ -21,6 +21,32 @@ function setStatus(text, error = false) {
   el.textContent = text;
   el.classList.toggle('error', error);
 }
+// Barre di avanzamento nella barra di stato (preparazioni della prima volta, download)
+function showTask(id, label, progress) {
+  let el = document.getElementById('task-' + id);
+  if (!el) {
+    el = document.createElement('span');
+    el.id = 'task-' + id;
+    el.className = 'task';
+    el.innerHTML = '<span class="lbl"></span><span class="bar"><i></i></span><span class="pct"></span>';
+    $('#tasks').appendChild(el);
+  }
+  clearTimeout(el._hide);
+  el.className = 'task';
+  el.querySelector('.lbl').textContent = label;
+  const pct = Math.max(0, Math.min(100, Math.round((progress ?? 0) * 100)));
+  el.querySelector('.bar i').style.width = pct + '%';
+  el.querySelector('.pct').textContent = pct + '%';
+}
+function endTask(id, label, ok = true) {
+  const el = document.getElementById('task-' + id);
+  if (!el) return;
+  el.className = 'task ' + (ok ? 'done' : 'error');
+  el.querySelector('.lbl').textContent = label;
+  if (ok) { el.querySelector('.bar i').style.width = '100%'; el.querySelector('.pct').textContent = '100%'; }
+  el._hide = setTimeout(() => el.remove(), ok ? 2500 : 8000);
+}
+
 function showHeard(text, label) {
   $('#heard').innerHTML = `<b>${esc(label)}</b> · «${esc(text)}»`;
 }
@@ -152,10 +178,13 @@ $('#readParaBtn').addEventListener('click', () => read('paragraph'));
 $('#stopBtn').addEventListener('click', () => reader.stop());
 
 // ---------- Dettatura ----------
+const asrFiles = {};
 const dictation = new Dictation({
   getSettings: () => settings,
   onText: handleSpeech,
   onStatus: (state, msg) => {
+    if (msg && msg.startsWith('Whisper pronto')) endTask('asr', 'Dettatura pronta');
+    if (state === 'error') endTask('asr', 'Dettatura non disponibile', false);
     const mic = $('#micBtn');
     mic.classList.remove('listening', 'hearing', 'working');
     const labels = { listening: 'In ascolto…', hearing: 'Ti sento…', working: 'Trascrivo…', idle: 'Detta', error: 'Detta' };
@@ -164,7 +193,12 @@ const dictation = new Dictation({
     $('#micLabel').textContent = labels[state] || 'Detta';
     if (msg) setStatus(msg, state === 'error');
   },
-  onProgress: (p) => setStatus(`Scarico il modello di dettatura (una volta sola): ${Math.round((p.loaded / p.total) * 100)}% · ${p.file}`),
+  onProgress: (p) => {
+    asrFiles[p.file] = p;
+    const all = Object.values(asrFiles);
+    const loaded = all.reduce((a, f) => a + f.loaded, 0), total = all.reduce((a, f) => a + f.total, 0);
+    showTask('asr', 'Scarico la dettatura (solo la prima volta)', total ? loaded / total : 0);
+  },
 });
 dictation.preload();
 
@@ -325,7 +359,8 @@ async function checkText(spoken = false) {
     if (ltMatches.length) selectMatch(0);
   } catch (e) {
     $('#ltInfo').className = 'info error';
-    $('#ltInfo').textContent = 'LanguageTool non raggiungibile (' + e.message + '). Avvialo come spiegato nel LEGGIMI.';
+    $('#ltInfo').innerHTML = esc(String(e.message).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')).replace(/\n/g, '<br>') + '<br><button type="button" id="ltRetry">Riprova</button>';
+    $('#ltRetry')?.addEventListener('click', () => checkText());
   }
 }
 
@@ -427,7 +462,17 @@ api.on('indesign:status', ({ connected }) => {
   el.classList.toggle('on', connected > 0);
   el.textContent = connected ? 'InDesign: collegato' : 'InDesign: non collegato';
 });
-api.on('lt:starting', () => { $('#ltInfo').className = 'info'; $('#ltInfo').textContent = 'Avvio il correttore (la prima volta può volerci qualche secondo)…'; });
+api.on('lt:status', ({ state, text, progress }) => {
+  if (state === 'preparing' || state === 'starting') showTask('lt', text, progress);
+  else if (state === 'ready') endTask('lt', 'Correttore pronto');
+  else if (state === 'error') endTask('lt', 'Correttore non avviato', false);
+  const el = $('#ltInfo');
+  if (state === 'missing') return;
+  if (state === 'ready' && ltMatches.length) return;
+  el.className = state === 'error' ? 'info error' : 'info';
+  el.innerHTML = esc(text + (state === 'preparing' || state === 'starting' ? ` (${Math.round((progress || 0) * 100)}%)…` : '')).replace(/\n/g, '<br>') + (state === 'error' ? `<br><button type="button" id="ltRetry">Riprova</button>` : '');
+  $('#ltRetry')?.addEventListener('click', () => checkText());
+});
 api.on('indesign:text', (text) => {
   editor.restoreSelection();
   text.split(/\r/).forEach((line, i) => { if (i) editor.newParagraph(); if (line) document.execCommand('insertText', false, line); });

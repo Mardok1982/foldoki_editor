@@ -188,3 +188,10 @@ body.mac .appbar { padding-left: 84px; }
 .dock ::-webkit-scrollbar-thumb { background-color: #555; }
 ::-webkit-scrollbar-corner { background: transparent; }
 .info code { display: inline-block; margin: 6px 0; padding: 3px 7px; background: var(--chrome-1); border: 1px solid var(--line); border-radius: 4px; color: #ffd9cf; font: 11px ui-monospace, Menlo, monospace; user-select: text; }
+.tasks { display: flex; gap: 14px; }
+.task { display: inline-flex; align-items: center; gap: 8px; color: var(--text-dim); white-space: nowrap; }
+.task .bar { width: 140px; height: 4px; border-radius: 2px; background: #3a3a3a; overflow: hidden; position: relative; }
+.task .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); border-radius: 2px; transition: width .4s ease; }
+.task .pct { font-variant-numeric: tabular-nums; min-width: 30px; text-align: right; color: var(--text); }
+.task.done .bar i { background: var(--ok); }
+.task.error { color: #ff8a7a; }
