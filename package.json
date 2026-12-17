@@ -1,6 +1,6 @@
 {
   "name": "editor-vocale",
-  "productName": "Editor Vocale",
+  "productName": "Foldoki Editor",
   "version": "0.1.0",
   "description": "Editor di testi a voce con note, citazioni da OPAC SBN ed esportazione per InDesign",
   "main": "main.js",
@@ -22,9 +22,34 @@
     "electron-builder": "^26.0.0"
   },
   "build": {
-    "appId": "it.editorvocale.app",
-    "files": ["main.js", "preload.js", "src/**", "renderer/**", "node_modules/**"],
-    "mac": { "category": "public.app-category.productivity", "extendInfo": { "NSMicrophoneUsageDescription": "Editor Vocale usa il microfono per la dettatura." } },
-    "win": { "target": "nsis" }
+    "appId": "it.foldoki.editor",
+    "productName": "Foldoki Editor",
+    "npmRebuild": false,
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "renderer/**",
+      "!node_modules/onnxruntime-node/**",
+      "!node_modules/sharp/**",
+      "!node_modules/@img/**"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "target": [
+        "dmg"
+      ],
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Foldoki Editor usa il microfono per la dettatura."
+      }
+    },
+    "dmg": {
+      "artifactName": "Foldoki-Editor-${version}-${arch}.${ext}"
+    },
+    "win": {
+      "target": "nsis"
+    }
   }
 }

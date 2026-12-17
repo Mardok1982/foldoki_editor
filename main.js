@@ -66,7 +66,7 @@ let latestDoc = { title: 'Senza titolo', paragraphs: [] };
 function createWindow() {
   win = new BrowserWindow({
     width: 1400, height: 900, minWidth: 1000, minHeight: 600,
-    title: 'Editor Vocale',
+    title: 'Foldoki Editor',
     webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
   win.loadURL('app://local/renderer/index.html');
