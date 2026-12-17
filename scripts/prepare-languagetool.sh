@@ -9,17 +9,12 @@ unzip -q "$TMP/lt.zip" -d "$TMP"
 SRC="$(ls -d "$TMP"/LanguageTool-*/ | head -1)"
 echo "LanguageTool: $(basename "$SRC")"
 
-# risorse delle altre lingue (org/languagetool/*/<codice>): restano solo i piccoli elenchi
-# di parole comuni che LanguageTool usa all'avvio per riconoscere la lingua
+# altre lingue (org/languagetool/*/<codice>): restano le classi Java (servono all'avvio)
+# e i piccoli elenchi di parole comuni; spariscono dizionari e regole, cioè quasi tutto il peso
 LANGS=$(ls "$SRC/org/languagetool/resource" | grep -v '^it$' || true)
 for kind in "$SRC"/org/languagetool/*/; do
   for l in $LANGS; do
-    [ -d "$kind$l" ] || continue
-    if [ "$(basename "$kind")" = "resource" ]; then
-      find "$kind$l" -type f ! -name 'common_words.txt' -delete
-    else
-      rm -rf "$kind$l"
-    fi
+    [ -d "$kind$l" ] && find "$kind$l" -type f ! -name '*.class' ! -name 'common_words.txt' -delete
   done
 done
 
