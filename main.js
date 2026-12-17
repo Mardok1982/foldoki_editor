@@ -30,7 +30,7 @@ async function loadModules() {
   const load = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
   mods.z3950 = await load('src/sbn/z3950.mjs');
   mods.marc = await load('src/sbn/marc.mjs');
-  mods.opacjson = await load('src/sbn/opacjson.mjs');
+  mods.opacjson = await load('src/shared/opacjson.mjs');
   mods.typo = await load('src/shared/typography.mjs');
   mods.icml = await load('src/shared/icml.mjs');
 }
@@ -43,6 +43,7 @@ const DEFAULT_SETTINGS = {
   voices: { slots: ['', '', ''], active: 0, rate: 1, readNotes: false },
   citation: {},
   layout: { format: '15x23' },
+  sync: { port: 48770, token: '' },
   typography: {},
   styles: { body: 'Corpo', h1: 'Titolo 1', h2: 'Titolo 2', quote: 'Citazione', noteParagraph: 'Note', italic: 'Corsivo' },
 };
@@ -118,6 +119,7 @@ app.whenReady().then(async () => {
 
   createWindow();
   startWebSocket();
+  startPhoneSync();
   setTimeout(() => ensureLanguageTool(settings.languageTool.url.replace(/\/$/, '')).catch(() => {}), 3000);
   if (process.env.EV_TEST) require('./tests/electron-test.js')(win, mods);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
@@ -379,3 +381,92 @@ function startWebSocket() {
     });
   });
 }
+
+// ---------- Ricezione dal telefono (Wi-Fi) ----------
+// L'app per telefono si abbina inquadrando un codice QR con indirizzo e chiave segreta;
+// poi invia le bozze con una richiesta HTTP sulla rete locale. Niente server esterni.
+const http = require('node:http');
+const os = require('node:os');
+const crypto = require('node:crypto');
+const QRCode = require('qrcode');
+const draftsDir = () => path.join(app.getPath('userData'), 'dal-telefono');
+
+function ensureToken() {
+  if (!settings.sync?.token) {
+    settings.sync = { ...(settings.sync || {}), token: crypto.randomBytes(18).toString('base64url') };
+    fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
+    fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2));
+  }
+  return settings.sync.token;
+}
+
+function localAddresses() {
+  const out = [];
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push(a.address);
+  }
+  return out;
+}
+
+function listDrafts() {
+  try {
+    return fs.readdirSync(draftsDir()).filter((f) => f.endsWith('.json')).map((f) => {
+      const d = JSON.parse(fs.readFileSync(path.join(draftsDir(), f), 'utf8'));
+      return { id: d.id, title: d.doc?.title || 'Bozza', receivedAt: d.receivedAt, device: d.device || 'Telefono',
+        words: (d.doc?.paragraphs || []).reduce((a, p) => a + p.runs.reduce((b, r) => b + (r.note ? 0 : (r.text.match(/\S+/g) || []).length), 0), 0),
+        notes: (d.doc?.paragraphs || []).reduce((a, p) => a + p.runs.filter((r) => r.note).length, 0) };
+    }).sort((a, b) => (b.receivedAt || '').localeCompare(a.receivedAt || ''));
+  } catch { return []; }
+}
+
+let syncServer;
+function startPhoneSync() {
+  const token = ensureToken();
+  syncServer = http.createServer((req, res) => {
+    const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
+    if (req.headers.authorization !== 'Bearer ' + settings.sync.token) return send(401, { error: 'Chiave non valida: abbina di nuovo il telefono' });
+    if (req.method === 'GET' && req.url === '/foldoki/ping') return send(200, { ok: true, name: os.hostname(), version: app.getVersion() });
+    if (req.method === 'POST' && req.url === '/foldoki/bozze') {
+      let body = '';
+      req.setEncoding('utf8');
+      req.on('data', (c) => { body += c; if (body.length > 10e6) req.destroy(); });
+      req.on('end', () => {
+        try {
+          const d = JSON.parse(body);
+          if (!d.doc || !Array.isArray(d.doc.paragraphs)) return send(400, { error: 'Bozza non valida' });
+          const id = String(d.id || crypto.randomUUID()).replace(/[^\w-]/g, '').slice(0, 64);
+          fs.mkdirSync(draftsDir(), { recursive: true });
+          fs.writeFileSync(path.join(draftsDir(), id + '.json'), JSON.stringify({ ...d, id, receivedAt: new Date().toISOString() }, null, 2));
+          win?.webContents.send('phone:drafts', listDrafts());
+          win?.webContents.send('phone:received', d.doc.title || 'Bozza');
+          send(200, { ok: true });
+        } catch { send(400, { error: 'Bozza non leggibile' }); }
+      });
+      return;
+    }
+    send(404, { error: 'Sconosciuto' });
+  });
+  syncServer.on('error', (e) => console.error('Sincronizzazione telefono:', e.message));
+  syncServer.listen(settings.sync.port || 48770, '0.0.0.0');
+  return token;
+}
+
+ipcMain.handle('phone:pairing', async () => {
+  const token = ensureToken();
+  const payload = { app: 'foldoki', v: 1, name: os.hostname().replace(/\.local$/, ''), hosts: localAddresses(), port: settings.sync.port || 48770, token };
+  return { ...payload, qr: await QRCode.toDataURL(JSON.stringify(payload), { margin: 1, width: 220, color: { dark: '#1e1c1a', light: '#fffdf9' } }) };
+});
+ipcMain.handle('phone:drafts', () => listDrafts());
+ipcMain.handle('phone:draft', (_e, id) => {
+  const f = path.join(draftsDir(), String(id).replace(/[^\w-]/g, '') + '.json');
+  return JSON.parse(fs.readFileSync(f, 'utf8')).doc;
+});
+ipcMain.handle('phone:deleteDraft', (_e, id) => {
+  fs.rmSync(path.join(draftsDir(), String(id).replace(/[^\w-]/g, '') + '.json'), { force: true });
+  return listDrafts();
+});
+ipcMain.handle('phone:resetToken', async () => {
+  settings.sync.token = '';
+  ensureToken();
+  return true;
+});

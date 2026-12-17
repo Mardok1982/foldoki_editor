@@ -201,3 +201,10 @@ body.moving-note #editor p { outline: 1px dashed #f3c3b5; outline-offset: 2px; }
 .task .pct { font-variant-numeric: tabular-nums; min-width: 30px; text-align: right; color: var(--text); }
 .task.done .bar i { background: var(--ok); }
 .task.error { color: #ff8a7a; }
+.pair { display: flex; gap: 12px; align-items: flex-start; background: var(--chrome-3); border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+.pair img { width: 120px; height: 120px; border-radius: 4px; background: var(--paper); flex: none; }
+.pair-title { margin: 2px 0 4px; font-weight: 600; color: #eee; }
+.drafts li::before { content: none; }
+.drafts li { padding-left: 10px; }
+.drafts .row button { height: 24px; }
+.tab a { color: var(--orange); }

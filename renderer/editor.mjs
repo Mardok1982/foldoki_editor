@@ -479,7 +479,8 @@ export class Editor {
         }
         return r.italic ? `<i>${esc(r.text)}</i>` : esc(r.text);
       }).join('');
-      return `<p data-style="${STYLE_KEYS.includes(keyOf[p.style]) ? keyOf[p.style] : 'body'}">${inner || '<br>'}</p>`;
+      const key = STYLE_KEYS.includes(p.style) ? p.style : STYLE_KEYS.includes(keyOf[p.style]) ? keyOf[p.style] : 'body';
+      return `<p data-style="${key}">${inner || '<br>'}</p>`;
     }).join('');
     this.notesCol.innerHTML = '';
     this.root.innerHTML = html || '<p data-style="body"><br></p>';

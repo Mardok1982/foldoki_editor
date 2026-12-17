@@ -1,9 +1,9 @@
 // Connettore HTTP/JSON di OPAC SBN (lo stesso servizio usato dall'app ufficiale "OPAC SBN").
 // Non è documentato da ICCU: se cambia, l'editor torna automaticamente a Z39.50.
 
-import { stripDiacritics } from './z3950.mjs';
+import { stripDiacritics } from './text.mjs';
 
-const BASE = (typeof process !== 'undefined' && process.env.EV_SBN_JSON_BASE) || 'https://opac.sbn.it/opacmobilegw';
+const BASE = (typeof process !== 'undefined' && process.env?.EV_SBN_JSON_BASE) || 'https://opac.sbn.it/opacmobilegw';
 
 const clean = (s) => String(s || '').replace(/[\u0088\u0089\u0098\u009c*]/g, '').replace(/\s+/g, ' ').trim();
 const trimPunct = (s) => clean(s).replace(/^[\s:;,./=]+|[\s:;,/=.]+$/g, '').trim();

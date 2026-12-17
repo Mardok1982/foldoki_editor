@@ -13,8 +13,13 @@ contextBridge.exposeInMainWorld('api', {
   cleanTypography: (doc) => ipcRenderer.invoke('typo:clean', doc),
   updateDoc: (doc) => ipcRenderer.send('doc:update', doc),
   pushToIndesign: () => ipcRenderer.invoke('indesign:push'),
+  phonePairing: () => ipcRenderer.invoke('phone:pairing'),
+  phoneDrafts: () => ipcRenderer.invoke('phone:drafts'),
+  phoneDraft: (id) => ipcRenderer.invoke('phone:draft', id),
+  phoneDeleteDraft: (id) => ipcRenderer.invoke('phone:deleteDraft', id),
+  phoneResetToken: () => ipcRenderer.invoke('phone:resetToken'),
   on: (channel, fn) => {
-    const allowed = ['menu', 'indesign:status', 'indesign:text', 'lt:status'];
+    const allowed = ['menu', 'indesign:status', 'indesign:text', 'lt:status', 'phone:drafts', 'phone:received'];
     if (allowed.includes(channel)) ipcRenderer.on(channel, (_e, data) => fn(data));
   },
 });

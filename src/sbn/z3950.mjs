@@ -27,10 +27,8 @@ export const USE = {
 
 const PDU = { INIT_REQ: 20, INIT_RES: 21, SEARCH_REQ: 22, SEARCH_RES: 23, PRESENT_REQ: 24, PRESENT_RES: 25, CLOSE: 48 };
 
-// SBN raccomanda di non usare caratteri diacritici nelle ricerche
-export function stripDiacritics(s) {
-  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ');
-}
+import { stripDiacritics } from '../shared/text.mjs';
+export { stripDiacritics };
 
 function attrTerm(use, term) {
   const attrElem = seq([ctxPrim(120, intBytes(1)), ctxPrim(121, intBytes(use))]);

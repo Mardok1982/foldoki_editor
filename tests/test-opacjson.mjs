@@ -23,7 +23,7 @@ const server = http.createServer((req, res) => {
 }).listen(0);
 process.env.EV_SBN_JSON_BASE = `http://127.0.0.1:${server.address().port}/opacmobilegw`;
 
-const { searchJson } = await import('../src/sbn/opacjson.mjs');
+const { searchJson } = await import('../src/shared/opacjson.mjs');
 const { formatCitation } = await import('../src/shared/citation.mjs');
 const txt = (c) => c.runs.map((x) => (x.italic ? `_${x.text}_` : x.text)).join('');
 

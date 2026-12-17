@@ -2,7 +2,7 @@
 import { Editor } from './editor.mjs';
 import { Reader } from './tts.mjs';
 import { Dictation } from './asr.mjs';
-import { parseCommand, isHallucination, applySpokenPunctuation } from './commands.mjs';
+import { parseCommand, isHallucination, applySpokenPunctuation } from '../src/shared/commands.mjs';
 import { formatCitation, describe, DEFAULT_CITATION } from '../src/shared/citation.mjs';
 import { DEFAULT_TYPO } from '../src/shared/typography.mjs';
 import { paginate, FORMATS } from './paginate.mjs';
@@ -502,12 +502,56 @@ api.on('indesign:text', (text) => {
   setStatus('Testo ricevuto da InDesign');
 });
 
+// ---------- Telefono ----------
+async function renderPhone() {
+  const p = await api.phonePairing();
+  $('#pairQr').src = p.qr;
+  $('#pairHosts').textContent = p.hosts.length ? `Questo computer: ${p.name} · ${p.hosts.join(', ')} · porta ${p.port}` : 'Nessuna rete trovata: collega il computer al Wi-Fi.';
+  renderDrafts(await api.phoneDrafts());
+}
+function renderDrafts(list) {
+  $('#phoneCount').textContent = list.length || '';
+  $('#phoneInfo').textContent = list.length ? 'Bozze ricevute dal telefono:' : 'Nessuna bozza ricevuta per ora.';
+  $('#drafts').innerHTML = list.map((d) => `<li><div class="cit">${esc(d.title)}</div>
+    <div class="meta">${esc(d.device)} · ${new Date(d.receivedAt).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })} · ${d.words} parole · ${d.notes} note</div>
+    <div class="row"><button data-open="${esc(d.id)}">Apri</button><button data-append="${esc(d.id)}">Aggiungi in fondo</button><button data-del="${esc(d.id)}" class="ghost">Elimina</button></div></li>`).join('');
+}
+$('#drafts').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.del) return renderDrafts(await api.phoneDeleteDraft(b.dataset.del));
+  const id = b.dataset.open || b.dataset.append;
+  const draft = await api.phoneDraft(id);
+  if (b.dataset.open) {
+    const cur = editor.toDoc();
+    if (cur.paragraphs.length && !confirm('Il testo aperto verrà sostituito dalla bozza. Continuare? (Salvalo prima, se ti serve.)')) return;
+    editor.load(draft);
+    filePath = null;
+    $('#docTitle').value = editor.title;
+    setStatus('Bozza aperta: ' + draft.title);
+  } else {
+    const cur = editor.toDoc();
+    editor.load({ title: cur.title, paragraphs: [...cur.paragraphs, ...draft.paragraphs] });
+    $('#docTitle').value = editor.title;
+    setStatus('Bozza aggiunta in fondo: ' + draft.title);
+  }
+});
+$('#resetToken').addEventListener('click', async (e) => {
+  e.preventDefault();
+  if (!confirm('I telefoni già abbinati dovranno inquadrare di nuovo il codice. Continuare?')) return;
+  await api.phoneResetToken();
+  renderPhone();
+});
+api.on('phone:drafts', renderDrafts);
+api.on('phone:received', (title) => { setStatus(`Nuova bozza dal telefono: ${title}`); say(`Nuova bozza dal telefono.`); });
+api.phoneDrafts().then(renderDrafts);
+
 // ---------- Schede ----------
 function showTab(name) {
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + name));
 }
-document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => { showTab(b.dataset.tab); if (b.dataset.tab === 'settings') renderSettings(); }));
+document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => { showTab(b.dataset.tab); if (b.dataset.tab === 'settings') renderSettings(); if (b.dataset.tab === 'phone') renderPhone(); }));
 
 // ---------- Tasti rapidi ----------
 document.addEventListener('keydown', (e) => {

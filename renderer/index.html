@@ -91,6 +91,7 @@
     <nav class="tabs">
       <button data-tab="sbn" class="active">Catalogo SBN</button>
       <button data-tab="lt">Correzioni <span id="ltCount" class="badge"></span></button>
+      <button data-tab="phone">Telefono <span id="phoneCount" class="badge"></span></button>
       <button data-tab="help">Comandi</button>
       <button data-tab="settings">Impostazioni</button>
     </nav>
@@ -111,6 +112,20 @@
       <p class="hint">Correzione locale con LanguageTool. A voce: «Correggi», poi «Accetta» o «Ignora».</p>
       <div id="ltInfo" class="info"></div>
       <ol id="ltList" class="lt-list"></ol>
+    </div>
+
+    <div class="tab" id="tab-phone">
+      <div class="pair">
+        <img id="pairQr" alt="Codice di abbinamento">
+        <div>
+          <p class="pair-title">Abbina il telefono</p>
+          <p class="hint">Apri Foldoki sul telefono › <b>Collega al computer</b> e inquadra il codice. Telefono e computer devono essere sulla stessa rete Wi-Fi.</p>
+          <p class="hint" id="pairHosts"></p>
+        </div>
+      </div>
+      <div class="info" id="phoneInfo">Bozze ricevute dal telefono:</div>
+      <ol id="drafts" class="results drafts"></ol>
+      <p class="hint"><a href="#" id="resetToken">Genera una nuova chiave</a> (scollega i telefoni abbinati finora).</p>
     </div>
 
     <div class="tab" id="tab-help">

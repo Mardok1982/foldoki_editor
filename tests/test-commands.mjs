@@ -1,4 +1,4 @@
-import { parseCommand, applySpokenPunctuation, isHallucination } from '../renderer/commands.mjs';
+import { parseCommand, applySpokenPunctuation, isHallucination } from '../src/shared/commands.mjs';
 const samples = [
   'A capo.', 'Nota: Vedi il capitolo precedente.', 'Cerca in SBN autore Calvino titolo Lezioni americane.',
   'Cerca nel catalogo Leopardi zibaldone', 'Inserisci il primo pagina 45.', 'Inserisci il terzo.',
