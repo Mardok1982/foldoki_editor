@@ -194,9 +194,9 @@ async function sbnSearch(criteria, spoken = false) {
   $('#sbnInfo').textContent = 'Cerco nel catalogo SBN…';
   $('#sbnResults').innerHTML = '';
   try {
-    const { total, books } = await api.sbnSearch(criteria);
+    const { total, books, via } = await api.sbnSearch(criteria);
     lastBooks = books;
-    $('#sbnInfo').textContent = total ? `${total} risultati${total > books.length ? `, mostrati i primi ${books.length}` : ''}.` : 'Nessun risultato.';
+    $('#sbnInfo').textContent = (total ? `${total} risultati${total > books.length ? `, mostrati i primi ${books.length}` : ''}.` : 'Nessun risultato.') + ` Fonte: ${via}.`;
     $('#sbnResults').innerHTML = books.map((b, i) => {
       const cit = formatCitation(b, settings.citation, {}).runs.map((r) => r.italic ? `<i>${esc(r.text)}</i>` : esc(r.text)).join('');
       return `<li><div class="cit">${cit}</div>
@@ -417,7 +417,9 @@ async function renderSettings() {
     ${inp('silenceMs', settings.asr.silenceMs, 'Pausa (ms)', 'number')}
     ${chk('spokenPunctuation', settings.asr.spokenPunctuation, 'Punteggiatura detta a parole («virgola», «punto»…)')}
   </fieldset>
-  <fieldset><legend>Catalogo SBN (Z39.50)</legend>
+  <fieldset><legend>Catalogo SBN</legend>
+    <label>Collegamento<select name="sbnMethod">${opt('json', 'OPAC SBN JSON (consigliato)', settings.sbn.method || 'json')}${opt('z3950', 'Z39.50', settings.sbn.method)}</select></label>
+    <p class="hint">Se il collegamento scelto non risponde, viene provato l'altro. Le voci qui sotto valgono per Z39.50.</p>
     ${inp('sbnHost', settings.sbn.host, 'Host')}${inp('sbnPort', settings.sbn.port, 'Porta', 'number')}
     ${inp('sbnDb', settings.sbn.database, 'Database')}
     <label>Formato<select name="sbnSyntax">${opt('UNIMARC', 'UNIMARC', settings.sbn.syntax)}${opt('MARC21', 'MARC21', settings.sbn.syntax)}</select></label>
@@ -460,7 +462,7 @@ $('#settingsForm').addEventListener('submit', async (e) => {
     ...settings,
     voices: { ...settings.voices, slots: [f.voice0.value, f.voice1.value, f.voice2.value], rate: +f.rate.value || 1, readNotes: f.readNotes.checked, announce: f.announce.checked },
     asr: { ...settings.asr, model: f.model.value, continuous: f.continuous.checked, silenceMs: +f.silenceMs.value || 1200, spokenPunctuation: f.spokenPunctuation.checked },
-    sbn: { host: f.sbnHost.value, port: +f.sbnPort.value, database: f.sbnDb.value, syntax: f.sbnSyntax.value, max: +f.sbnMax.value || 10 },
+    sbn: { method: f.sbnMethod.value, host: f.sbnHost.value, port: +f.sbnPort.value, database: f.sbnDb.value, syntax: f.sbnSyntax.value, max: +f.sbnMax.value || 10 },
     citation: { template: f.template.value, shortTemplate: f.shortTemplate.value, authorStyle: f.authorStyle.value, repeated: f.repeated.value },
     typography: { quotes: f.quotes.value, dash: f.dash.checked, ellipsis: f.ellipsis.checked, apostrophe: f.apostrophe.checked, nbsp: f.nbsp.checked, accents: f.accents.checked },
     styles: { body: f.stBody.value, h1: f.stH1.value, h2: f.stH2.value, quote: f.stQuote.value, noteParagraph: f.stNote.value, italic: f.stItalic.value },

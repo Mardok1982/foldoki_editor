@@ -1,14 +1,14 @@
 {
   "name": "editor-vocale",
   "productName": "Foldoki Editor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Editor di testi a voce con note, citazioni da OPAC SBN ed esportazione per InDesign",
   "main": "main.js",
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node tests/test-export.mjs && node tests/test-sbn.mjs",
+    "test": "node tests/test-export.mjs && node tests/test-sbn.mjs && node tests/test-opacjson.mjs",
     "test:sbn-live": "node tests/test-sbn.mjs live",
     "dist:mac": "electron-builder --mac",
     "dist:win": "electron-builder --win"

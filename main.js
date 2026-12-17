@@ -30,13 +30,14 @@ async function loadModules() {
   const load = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
   mods.z3950 = await load('src/sbn/z3950.mjs');
   mods.marc = await load('src/sbn/marc.mjs');
+  mods.opacjson = await load('src/sbn/opacjson.mjs');
   mods.typo = await load('src/shared/typography.mjs');
   mods.icml = await load('src/shared/icml.mjs');
 }
 
 // ---------- Impostazioni ----------
 const DEFAULT_SETTINGS = {
-  sbn: { host: 'opac.sbn.it', port: 2100, database: 'nopac', syntax: 'UNIMARC', max: 10 },
+  sbn: { method: 'json', host: 'opac.sbn.it', port: 2100, database: 'nopac', syntax: 'UNIMARC', max: 10 },
   languageTool: { url: 'http://localhost:8081', language: 'it' },
   asr: { model: 'onnx-community/whisper-small', continuous: true, spokenPunctuation: false, silenceMs: 1200 },
   voices: { slots: ['', '', ''], active: 0, rate: 1, readNotes: false },
@@ -128,14 +129,36 @@ ipcMain.handle('settings:set', (_e, s) => {
   return settings;
 });
 
+async function searchZ3950(criteria, opts) {
+  // prova la porta impostata e poi l'altra porta pubblica di SBN
+  const ports = [...new Set([+opts.port || 2100, opts.host === 'opac.sbn.it' ? (+opts.port === 3950 ? 2100 : 3950) : null].filter(Boolean))];
+  let lastErr;
+  for (const port of ports) {
+    try {
+      const { total, records } = await mods.z3950.searchSbn(criteria, { ...opts, port, timeout: 10000 }, opts.max || 10);
+      const books = [];
+      for (const r of records) {
+        try { books.push(mods.marc.recordToBook(r)); } catch (err) { console.error('Record non leggibile', err); }
+      }
+      return { total, books, via: `Z39.50 (porta ${port})` };
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr;
+}
+
+async function searchJsonSbn(criteria, opts) {
+  const r = await mods.opacjson.searchJson(criteria, { max: opts.max || 10 });
+  return { ...r, via: 'OPAC SBN (JSON)' };
+}
+
 ipcMain.handle('sbn:search', async (_e, criteria) => {
   const opts = settings.sbn;
-  const { total, records } = await mods.z3950.searchSbn(criteria, opts, opts.max || 10);
-  const books = [];
-  for (const r of records) {
-    try { books.push(mods.marc.recordToBook(r)); } catch (err) { console.error('Record non leggibile', err); }
+  const order = opts.method === 'z3950' ? [searchZ3950, searchJsonSbn] : [searchJsonSbn, searchZ3950];
+  const errors = [];
+  for (const fn of order) {
+    try { return await fn(criteria, opts); } catch (e) { errors.push(e.message); }
   }
-  return { total, books };
+  throw new Error(errors.join(' · '));
 });
 
 ipcMain.handle('lt:check', async (_e, text) => {

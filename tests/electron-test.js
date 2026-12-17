@@ -7,7 +7,7 @@ module.exports = (win, mods) => {
     const js = (code) => win.webContents.executeJavaScript(code);
     try {
       for (let i = 0; i < 40 && !(await js('!!window.__ev')); i++) await new Promise((r) => setTimeout(r, 250));
-      await js(`window.api.setSettings({ ...window.__ev.settings(), sbn: { host: '127.0.0.1', port: ${process.env.SBN_TEST_PORT || 9999}, database: 'Default', syntax: 'MARC21', max: 5 } }).then(s => { location.reload(); })`).catch(() => {});
+      await js(`window.api.setSettings({ ...window.__ev.settings(), sbn: { method: 'z3950', host: '127.0.0.1', port: ${process.env.SBN_TEST_PORT || 9999}, database: 'Default', syntax: 'MARC21', max: 5 } }).then(s => { location.reload(); })`).catch(() => {});
       for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 250));
       for (let i = 0; i < 40 && !(await js('!!window.__ev')); i++) await new Promise((r) => setTimeout(r, 250));
       const said = [
