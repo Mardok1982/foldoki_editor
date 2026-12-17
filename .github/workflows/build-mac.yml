@@ -5,6 +5,9 @@ on:
   push:
     tags: ['v*']
 
+permissions:
+  contents: write
+
 jobs:
   mac:
     runs-on: macos-latest
@@ -25,3 +28,11 @@ jobs:
           name: foldoki-editor-mac
           path: dist/*.dmg
           retention-days: 30
+      - name: Pubblica nella pagina Release (solo per i tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.dmg
+          body: |
+            Installabili per Mac: `arm64` per Mac con chip Apple (M1, M2, M3, M4…), `x64` per Mac Intel.
+            Al primo avvio: tasto destro sull'app › Apri (oppure Impostazioni di Sistema › Privacy e sicurezza › Apri comunque).
