@@ -56,6 +56,11 @@ scripts/prepare-jre-mac.sh          # Java ridotto in vendor/jre-arm64 e vendor/
 
 In alternativa va bene anche LanguageTool installato con Homebrew (`brew install languagetool`).
 
+Oltre a LanguageTool, Foldoki Editor applica **regole proprie** (`src/shared/italian-rules.mjs`) per gli errori
+che la versione gratuita di LanguageTool spesso non vede: o/ho, a/ha, ai/hai, anno/hanno, e/è, c'è, po', qual è,
+un altro, sé stesso. Sono collaudate su frasi giuste e sbagliate (`tests/test-italian-rules.mjs`).
+Nessun correttore automatico è infallibile: resta necessaria la rilettura.
+
 ## Voci di rilettura
 
 Il programma usa le voci italiane installate nel sistema. Per averne di più:

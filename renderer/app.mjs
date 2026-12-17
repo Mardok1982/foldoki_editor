@@ -6,6 +6,7 @@ import { parseCommand, isHallucination, applySpokenPunctuation } from './command
 import { formatCitation, describe, DEFAULT_CITATION } from '../src/shared/citation.mjs';
 import { DEFAULT_TYPO } from '../src/shared/typography.mjs';
 import { paginate, FORMATS } from './paginate.mjs';
+import { checkItalian } from '../src/shared/italian-rules.mjs';
 
 const $ = (s) => document.querySelector(s);
 const api = window.api;
@@ -335,33 +336,38 @@ async function checkText(spoken = false) {
   const texts = bl.map((b) => b.textContent);
   $('#ltInfo').className = 'info';
   $('#ltInfo').textContent = 'Controllo in corso…';
+  const toMatch = (bi, m) => ({ block: bl[bi], start: m.offset, len: m.length, original: texts[bi].substr(m.offset, m.length),
+    message: m.message, suggestions: m.replacements.slice(0, 4).map((r) => r.value), context: texts[bi] });
+
+  // 1) regole di Foldoki per gli errori italiani che LanguageTool spesso non vede (o/ho, a/ha, e/è…)
+  const local = texts.flatMap((t, bi) => checkItalian(t).map((m) => toMatch(bi, m)));
+  // 2) LanguageTool (ortografia e grammatica generale)
+  let lt = [];
+  let ltProblem = '';
   try {
     const res = await api.ltCheck(texts.join('\n\n'));
-    if (res.missing) {
-      $('#ltInfo').className = 'info error';
-      $('#ltInfo').innerHTML = 'Il correttore non è stato trovato. Reinstalla Foldoki Editor dall\'ultimo .dmg (lo contiene già), oppure installalo dal Terminale con<br><code>brew install languagetool</code>';
-      if (spoken) say('Il correttore non è installato.');
-      return;
+    if (res.missing) ltProblem = 'Correttore LanguageTool non trovato: controllo solo con le regole di base.';
+    else {
+      const starts = [];
+      let pos = 0;
+      for (const t of texts) { starts.push(pos); pos += t.length + 2; }
+      lt = res.matches.map((m) => {
+        const bi = starts.findLastIndex((st) => st <= m.offset);
+        return toMatch(bi, { ...m, offset: m.offset - starts[bi] });
+      });
     }
-    // riporta gli offset ai singoli paragrafi
-    const starts = [];
-    let pos = 0;
-    for (const t of texts) { starts.push(pos); pos += t.length + 2; }
-    ltMatches = res.matches.map((m) => {
-      let bi = starts.findLastIndex((s) => s <= m.offset);
-      return { block: bl[bi], start: m.offset - starts[bi], len: m.length, original: texts[bi].substr(m.offset - starts[bi], m.length),
-        message: m.message, suggestions: m.replacements.slice(0, 4).map((r) => r.value), context: texts[bi] };
-    });
-    ltCurrent = 0;
-    renderLt();
-    $('#ltInfo').textContent = ltMatches.length ? `${ltMatches.length} segnalazioni.` : 'Nessun errore trovato.';
-    if (spoken) say(ltMatches.length ? `${ltMatches.length} segnalazioni. Prima: ${ltMatches[0].message}` : 'Nessun errore trovato.');
-    if (ltMatches.length) selectMatch(0);
   } catch (e) {
-    $('#ltInfo').className = 'info error';
-    $('#ltInfo').innerHTML = esc(String(e.message).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')).replace(/\n/g, '<br>') + '<br><button type="button" id="ltRetry">Riprova</button>';
-    $('#ltRetry')?.addEventListener('click', () => checkText());
+    ltProblem = 'LanguageTool non disponibile (' + String(e.message).replace(/^Error invoking remote method '[^']+': (Error: )?/, '').split('\n')[0] + '): controllo solo con le regole di base.';
   }
+  const overlaps = (a, b) => a.block === b.block && a.start < b.start + b.len && b.start < a.start + a.len;
+  ltMatches = [...lt, ...local.filter((m) => !lt.some((x) => overlaps(x, m)))]
+    .sort((a, b) => bl.indexOf(a.block) - bl.indexOf(b.block) || a.start - b.start);
+  ltCurrent = 0;
+  renderLt();
+  $('#ltInfo').className = ltProblem ? 'info error' : 'info';
+  $('#ltInfo').textContent = (ltMatches.length ? `${ltMatches.length} segnalazioni.` : 'Nessun errore trovato.') + (ltProblem ? ' ' + ltProblem : '');
+  if (spoken) say(ltMatches.length ? `${ltMatches.length} segnalazioni. Prima: ${ltMatches[0].message}` : 'Nessun errore trovato.');
+  if (ltMatches.length) selectMatch(0);
 }
 
 function renderLt() {
