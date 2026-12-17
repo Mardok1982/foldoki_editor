@@ -187,3 +187,4 @@ body.mac .appbar { padding-left: 84px; }
 ::-webkit-scrollbar-thumb { background: #6a6a6a; border-radius: 6px; border: 3px solid transparent; background-clip: content-box; }
 .dock ::-webkit-scrollbar-thumb { background-color: #555; }
 ::-webkit-scrollbar-corner { background: transparent; }
+.info code { display: inline-block; margin: 6px 0; padding: 3px 7px; background: var(--chrome-1); border: 1px solid var(--line); border-radius: 4px; color: #ffd9cf; font: 11px ui-monospace, Menlo, monospace; user-select: text; }

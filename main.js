@@ -165,10 +165,59 @@ ipcMain.handle('sbn:search', async (_e, criteria) => {
   throw new Error(errors.join(' · '));
 });
 
+// ---------- LanguageTool ----------
+// Se il server non risponde e LanguageTool è installato con Homebrew, lo avviamo noi.
+const LT_BINARIES = [
+  '/opt/homebrew/opt/languagetool/bin/languagetool-server', // Mac Apple Silicon
+  '/usr/local/opt/languagetool/bin/languagetool-server',    // Mac Intel
+];
+let ltProcess = null;
+
+async function ltAlive(base) {
+  try {
+    const r = await fetch(base + '/v2/languages', { signal: AbortSignal.timeout(1500) });
+    return r.ok;
+  } catch { return false; }
+}
+
+async function ensureLanguageTool(base) {
+  if (await ltAlive(base)) return;
+  const url = new URL(base);
+  if (!['localhost', '127.0.0.1'].includes(url.hostname)) throw new Error(`LanguageTool non risponde su ${base}`);
+  const bin = LT_BINARIES.find((b) => fs.existsSync(b));
+  if (!bin) {
+    const err = new Error('LanguageTool non è installato');
+    err.code = 'LT_MISSING';
+    throw err;
+  }
+  if (!ltProcess) {
+    const { spawn } = require('node:child_process');
+    const conf = bin.replace(/opt\/languagetool\/bin\/languagetool-server$/, 'etc/languagetool/server.properties');
+    const args = ['--port', url.port || '8081', '--allow-origin'];
+    if (fs.existsSync(conf)) args.unshift('--config', conf);
+    ltProcess = spawn(bin, args, { stdio: 'ignore' });
+    ltProcess.on('exit', () => { ltProcess = null; });
+    win?.webContents.send('lt:starting');
+  }
+  for (let i = 0; i < 60; i++) {           // al primo avvio Java può metterci qualche secondo
+    if (await ltAlive(base)) return;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  throw new Error('LanguageTool non si è avviato in tempo');
+}
+app.on('will-quit', () => { try { ltProcess?.kill(); } catch { /* ignora */ } });
+
 ipcMain.handle('lt:check', async (_e, text) => {
   const { url, language } = settings.languageTool;
+  const base = url.replace(/\/$/, '');
+  try {
+    await ensureLanguageTool(base);
+  } catch (e) {
+    if (e.code === 'LT_MISSING') return { missing: true };
+    throw e;
+  }
   const body = new URLSearchParams({ text, language });
-  const res = await fetch(url.replace(/\/$/, '') + '/v2/check', { method: 'POST', body });
+  const res = await fetch(base + '/v2/check', { method: 'POST', body });
   if (!res.ok) throw new Error(`LanguageTool ha risposto ${res.status}`);
   return res.json();
 });

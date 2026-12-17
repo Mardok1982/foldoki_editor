@@ -14,7 +14,7 @@ contextBridge.exposeInMainWorld('api', {
   updateDoc: (doc) => ipcRenderer.send('doc:update', doc),
   pushToIndesign: () => ipcRenderer.invoke('indesign:push'),
   on: (channel, fn) => {
-    const allowed = ['menu', 'indesign:status', 'indesign:text'];
+    const allowed = ['menu', 'indesign:status', 'indesign:text', 'lt:starting'];
     if (allowed.includes(channel)) ipcRenderer.on(channel, (_e, data) => fn(data));
   },
 });

@@ -43,15 +43,15 @@ npm run dist:win   # installer per Windows
 
 ## Correzione con LanguageTool (locale)
 
-1. Installa Java 17 o successivo.
-2. Scarica *LanguageTool desktop/server* da languagetool.org e scompatta lo zip.
-3. Nella cartella scompattata avvia:
+Su Mac si installa una volta sola con [Homebrew](https://brew.sh):
 
 ```bash
-java -cp languagetool-server.jar org.languagetool.server.HTTPServer --port 8081
+brew install languagetool
 ```
 
-L'indirizzo si cambia in *Impostazioni › LanguageTool*. Il testo non esce dal computer.
+Non serve altro: quando premi **Correggi**, Foldoki Editor avvia LanguageTool da solo (la prima volta ci mette qualche secondo).
+Se preferisci tenerlo sempre acceso: `brew services start languagetool`.
+L'indirizzo (predefinito `http://localhost:8081`) si cambia in *Impostazioni › LanguageTool*. Il testo non esce dal computer.
 
 ## Voci di rilettura
 

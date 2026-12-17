@@ -1,7 +1,7 @@
 {
   "name": "editor-vocale",
   "productName": "Foldoki Editor",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Editor di testi a voce con note, citazioni da OPAC SBN ed esportazione per InDesign",
   "main": "main.js",
   "license": "UNLICENSED",

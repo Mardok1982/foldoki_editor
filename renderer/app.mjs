@@ -303,6 +303,12 @@ async function checkText(spoken = false) {
   $('#ltInfo').textContent = 'Controllo in corso…';
   try {
     const res = await api.ltCheck(texts.join('\n\n'));
+    if (res.missing) {
+      $('#ltInfo').className = 'info error';
+      $('#ltInfo').innerHTML = 'Il correttore LanguageTool non è installato. Si installa una volta sola: apri il Terminale e scrivi<br><code>brew install languagetool</code><br>Poi premi di nuovo «Correggi»: Foldoki Editor lo avvia da solo.';
+      if (spoken) say('Il correttore non è installato.');
+      return;
+    }
     // riporta gli offset ai singoli paragrafi
     const starts = [];
     let pos = 0;
@@ -421,6 +427,7 @@ api.on('indesign:status', ({ connected }) => {
   el.classList.toggle('on', connected > 0);
   el.textContent = connected ? 'InDesign: collegato' : 'InDesign: non collegato';
 });
+api.on('lt:starting', () => { $('#ltInfo').className = 'info'; $('#ltInfo').textContent = 'Avvio il correttore (la prima volta può volerci qualche secondo)…'; });
 api.on('indesign:text', (text) => {
   editor.restoreSelection();
   text.split(/\r/).forEach((line, i) => { if (i) editor.newParagraph(); if (line) document.execCommand('insertText', false, line); });
