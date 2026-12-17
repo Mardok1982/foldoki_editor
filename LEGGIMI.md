@@ -1,0 +1,122 @@
+# Foldoki Editor (Editor Vocale)
+
+Programma per **Mac e Windows** per scrivere e correggere testi di libri **con la voce**,
+con note, citazioni dal catalogo **OPAC SBN** e passaggio diretto a **InDesign**.
+
+Tutto è **gratuito e gira sul computer**: nessun abbonamento, nessuna chiave API.
+L'unica connessione esterna è quella al catalogo SBN (e il primo download del modello di dettatura).
+
+| Funzione | Come funziona | Costo |
+|---|---|---|
+| Dettatura | Whisper in locale (transformers.js) | gratis |
+| Comandi vocali | regole fisse in italiano (vedi scheda *Comandi*) | gratis |
+| Rilettura con 3 voci | voci italiane del sistema operativo | gratis |
+| Correzione | LanguageTool in locale | gratis |
+| Citazioni | OPAC SBN via Z39.50 (opac.sbn.it, database `nopac`) | gratis |
+| InDesign | file ICML con note native + pannello UXP | gratis |
+
+## Avvio
+
+Serve [Node.js](https://nodejs.org) 20 o successivo.
+
+```bash
+npm install
+npm start
+```
+
+Alla **prima dettatura** il programma scarica il modello Whisper (circa 250 MB con il modello consigliato).
+Dopo resta in cache e la dettatura funziona anche senza internet.
+
+### Creare l'installabile
+
+```bash
+npm run dist:mac   # .dmg per Mac
+npm run dist:win   # installer per Windows
+```
+
+## Correzione con LanguageTool (locale)
+
+1. Installa Java 17 o successivo.
+2. Scarica *LanguageTool desktop/server* da languagetool.org e scompatta lo zip.
+3. Nella cartella scompattata avvia:
+
+```bash
+java -cp languagetool-server.jar org.languagetool.server.HTTPServer --port 8081
+```
+
+L'indirizzo si cambia in *Impostazioni › LanguageTool*. Il testo non esce dal computer.
+
+## Voci di rilettura
+
+Il programma usa le voci italiane installate nel sistema. Per averne di più:
+- **Mac:** Impostazioni di Sistema › Accessibilità › Contenuti letti › Voce di sistema › Gestisci voci, poi scegli le voci italiane (le versioni "Avanzata" o "Premium" sono le più naturali).
+- **Windows:** Impostazioni › Ora e lingua › Voce › Aggiungi voci › Italiano.
+
+Poi in *Impostazioni › Voci di rilettura* assegni le voci agli slot 1, 2 e 3.
+
+## Pannello per InDesign
+
+Il pannello si trova in `indesign-panel/`.
+
+1. Installa **UXP Developer Tool** da Creative Cloud.
+2. *Add Plugin* › scegli `indesign-panel/manifest.json` › *Load*.
+3. In InDesign apri il pannello dal menu **Plug-in › Editor Vocale**.
+
+Con Foldoki Editor aperto, il pannello mostra «Collegato». Metti il cursore in una cornice di testo e premi
+**Importa nel punto selezionato**: paragrafi, stili, corsivi e **note a piè di pagina native** vengono creati direttamente,
+in un'unica operazione annullabile. **Invia la selezione all'editor** fa il percorso inverso.
+
+In alternativa, senza pannello: **Esporta ICML** e in InDesign *File › Inserisci*.
+
+Gli stili usati (Corpo, Titolo 1, Titolo 2, Citazione, Note, Corsivo) si rinominano in *Impostazioni › Stili di InDesign*
+perché corrispondano a quelli del modello dell'editore. Se uno stile non esiste, il pannello lo crea.
+
+## Catalogo SBN
+
+La ricerca usa il protocollo Z39.50 pubblico di OPAC SBN (host `opac.sbn.it`, porta 2100 o 3950, database `nopac`, record UNIMARC).
+Ogni nota creata da una ricerca conserva il codice **BID** del record.
+
+Prova rapida dal terminale:
+
+```bash
+npm run test:sbn-live -- calvino lezioni americane
+```
+
+Quando l'editore otterrà le API di ICCU basterà aggiungere un nuovo connettore in `src/sbn/`.
+
+### Norme per le citazioni
+
+In *Impostazioni › Norme per le citazioni* si imposta il modello, ad esempio:
+
+```
+{autori}, *{titolo}*, {curatela}, {luogo}, {editore}, {anno}
+```
+
+Le parti tra asterischi vanno in corsivo; i campi vuoti si eliminano da soli con la loro virgola.
+Le citazioni ripetute diventano «Ibid.» (o «Ivi») se la nota precedente cita la stessa opera,
+oppure la forma breve «Calvino, *Lezioni americane* cit.» se l'opera è già citata prima.
+
+## Struttura
+
+```
+main.js                 processo principale: finestre, SBN, LanguageTool, file, WebSocket per InDesign
+preload.js              ponte sicuro tra interfaccia e processo principale
+renderer/               interfaccia: editor, dettatura, comandi vocali, voci
+src/sbn/                client Z39.50, lettura UNIMARC/MARC21
+src/shared/             citazioni, pulizia tipografica, esportazione ICML
+indesign-panel/         pannello UXP per InDesign
+tests/                  test automatici
+```
+
+## Test
+
+```bash
+npm test                                  # tipografia, ICML, citazioni
+SBN_TEST_PORT=9999 node tests/test-sbn.mjs   # client Z39.50 contro un server di prova (yaz-ztest)
+node tests/test-commands.mjs              # interpretazione dei comandi vocali
+```
+
+## Licenze dei componenti
+
+Electron (MIT), transformers.js (Apache 2.0), modelli Whisper (MIT), ws (MIT), LanguageTool (LGPL 2.1).
+Tutti permettono l'uso commerciale. Le voci sono quelle già incluse nel sistema operativo.

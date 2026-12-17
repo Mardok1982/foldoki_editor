@@ -1,0 +1,22 @@
+{
+  "manifestVersion": 5,
+  "id": "it.editorvocale.indesign",
+  "name": "Editor Vocale",
+  "version": "0.1.0",
+  "main": "index.html",
+  "host": { "app": "ID", "minVersion": "18.5.0" },
+  "entrypoints": [
+    {
+      "type": "panel",
+      "id": "editorVocalePanel",
+      "label": { "default": "Editor Vocale" },
+      "minimumSize": { "width": 230, "height": 200 },
+      "maximumSize": { "width": 2000, "height": 2000 },
+      "preferredDockedSize": { "width": 260, "height": 320 },
+      "preferredFloatingSize": { "width": 280, "height": 340 }
+    }
+  ],
+  "requiredPermissions": {
+    "network": { "domains": ["ws://127.0.0.1:48765", "ws://localhost:48765"] }
+  }
+}

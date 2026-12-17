@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; script-src 'self' app: 'wasm-unsafe-eval' blob:; worker-src 'self' app: blob:; connect-src 'self' app: blob: data: https:; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Editor Vocale</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">EV</span>
+    <input id="docTitle" class="doc-title" value="Senza titolo" spellcheck="false" aria-label="Titolo del documento">
+  </div>
+
+  <div class="voice-controls">
+    <button id="micBtn" class="mic" title="Dettatura (F2)">
+      <span class="mic-dot"></span><span id="micLabel">Detta</span>
+    </button>
+    <div class="read-group">
+      <button id="readBtn" title="Rileggi tutto (F3)">▶ Rileggi</button>
+      <button id="readParaBtn" title="Rileggi il paragrafo (Maiusc+F3)">¶</button>
+      <button id="stopBtn" title="Ferma (Esc)">■</button>
+      <div class="seg" id="voiceSeg" role="radiogroup" aria-label="Voce">
+        <button data-v="0">1</button><button data-v="1">2</button><button data-v="2">3</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="right-tools">
+    <span id="idStatus" class="id-status" title="Pannello InDesign">InDesign: non collegato</span>
+    <button id="pushBtn" title="Segnala al pannello di InDesign che il testo è pronto">Invia a InDesign</button>
+    <button id="exportBtn" class="primary" title="Esporta ICML (Ctrl+E)">Esporta ICML</button>
+  </div>
+</header>
+
+<div class="formatbar">
+  <select id="styleSel" title="Stile del paragrafo">
+    <option value="body">Corpo</option>
+    <option value="h1">Titolo 1</option>
+    <option value="h2">Titolo 2</option>
+    <option value="quote">Citazione</option>
+  </select>
+  <button id="italicBtn" title="Corsivo (Ctrl+I)"><i>C</i></button>
+  <button id="noteBtn" title="Nuova nota (Ctrl+N)">+ Nota</button>
+  <span class="sep"></span>
+  <button id="checkBtn" title="Correggi con LanguageTool (F4)">Correggi</button>
+  <button id="typoBtn" title="Applica la pulizia tipografica al testo">Pulizia tipografica</button>
+  <span class="sep"></span>
+  <button id="openBtn">Apri</button>
+  <button id="saveBtn">Salva</button>
+</div>
+
+<main class="workspace">
+  <section class="paper-wrap" id="paperWrap">
+    <div class="paper">
+      <article id="editor" contenteditable="true" spellcheck="false"></article>
+      <aside id="notes" class="notes" aria-label="Note"></aside>
+    </div>
+  </section>
+
+  <aside class="sidebar">
+    <nav class="tabs">
+      <button data-tab="sbn" class="active">Catalogo SBN</button>
+      <button data-tab="lt">Correzioni <span id="ltCount" class="badge"></span></button>
+      <button data-tab="help">Comandi</button>
+      <button data-tab="settings">Impostazioni</button>
+    </nav>
+
+    <div class="tab active" id="tab-sbn">
+      <form id="sbnForm" class="sbn-form">
+        <input name="autore" placeholder="Autore">
+        <input name="titolo" placeholder="Titolo">
+        <input name="qualsiasi" placeholder="Parole qualsiasi">
+        <button class="primary">Cerca</button>
+      </form>
+      <p class="hint">A voce: «Cerca in SBN autore Calvino titolo Lezioni americane», poi «Inserisci il primo pagina 45».</p>
+      <div id="sbnInfo" class="info"></div>
+      <ol id="sbnResults" class="results"></ol>
+    </div>
+
+    <div class="tab" id="tab-lt">
+      <p class="hint">Correzione locale con LanguageTool. A voce: «Correggi», poi «Accetta» o «Ignora».</p>
+      <div id="ltInfo" class="info"></div>
+      <ol id="ltList" class="lt-list"></ol>
+    </div>
+
+    <div class="tab" id="tab-help">
+      <table class="cmds">
+        <tr><th colspan="2">Scrittura</th></tr>
+        <tr><td>«A capo»</td><td>nuovo paragrafo</td></tr>
+        <tr><td>«Titolo …» / «Sottotitolo …»</td><td>inserisce un titolo</td></tr>
+        <tr><td>«Stile citazione» / «Stile corpo»</td><td>cambia lo stile del paragrafo</td></tr>
+        <tr><td>«Corsivo …»</td><td>scrive in corsivo</td></tr>
+        <tr><td>«Virgola», «Punto», «Apri virgolette»…</td><td>punteggiatura (detta da sola)</td></tr>
+        <tr><th colspan="2">Note e citazioni</th></tr>
+        <tr><td>«Nota …»</td><td>crea una nota con quel testo</td></tr>
+        <tr><td>«Apri nota» / «Chiudi nota»</td><td>detta dentro una nota, poi torna al testo</td></tr>
+        <tr><td>«Cerca in SBN …»</td><td>cerca nel catalogo (anche «autore …», «titolo …»)</td></tr>
+        <tr><td>«Inserisci il primo [pagina 45]»</td><td>crea la nota con la citazione</td></tr>
+        <tr><th colspan="2">Correzione</th></tr>
+        <tr><td>«Cancella l'ultima parola / frase»</td><td></td></tr>
+        <tr><td>«Cancella il paragrafo»</td><td></td></tr>
+        <tr><td>«Sostituisci X con Y»</td><td>ultima occorrenza</td></tr>
+        <tr><td>«Annulla» / «Ripristina»</td><td></td></tr>
+        <tr><td>«Correggi», «Accetta», «Ignora»</td><td>controllo con LanguageTool</td></tr>
+        <tr><th colspan="2">Rilettura</th></tr>
+        <tr><td>«Rileggi» / «Rileggi il paragrafo»</td><td></td></tr>
+        <tr><td>«Voce uno / due / tre»</td><td>cambia voce</td></tr>
+        <tr><td>«Basta» / «Stop»</td><td>ferma la lettura</td></tr>
+        <tr><th colspan="2">Documento</th></tr>
+        <tr><td>«Salva», «Esporta», «Invia a InDesign»</td><td></td></tr>
+        <tr><td>«Pulizia tipografica»</td><td>virgolette, apostrofi, spazi…</td></tr>
+      </table>
+      <p class="hint">Tasti: F2 microfono · F3 rileggi · Esc ferma · F4 correggi · Ctrl+N nota · Ctrl+I corsivo</p>
+    </div>
+
+    <div class="tab" id="tab-settings">
+      <form id="settingsForm" class="settings"></form>
+    </div>
+  </aside>
+</main>
+
+<footer class="statusbar">
+  <span id="heard" class="heard"></span>
+  <span id="status" class="status">Pronto</span>
+</footer>
+
+<script type="module" src="app.mjs"></script>
+</body>
+</html>

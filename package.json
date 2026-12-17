@@ -1,0 +1,30 @@
+{
+  "name": "editor-vocale",
+  "productName": "Editor Vocale",
+  "version": "0.1.0",
+  "description": "Editor di testi a voce con note, citazioni da OPAC SBN ed esportazione per InDesign",
+  "main": "main.js",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node tests/test-export.mjs && node tests/test-sbn.mjs",
+    "test:sbn-live": "node tests/test-sbn.mjs live",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^3.7.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "it.editorvocale.app",
+    "files": ["main.js", "preload.js", "src/**", "renderer/**", "node_modules/**"],
+    "mac": { "category": "public.app-category.productivity", "extendInfo": { "NSMicrophoneUsageDescription": "Editor Vocale usa il microfono per la dettatura." } },
+    "win": { "target": "nsis" }
+  }
+}
