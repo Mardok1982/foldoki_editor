@@ -69,6 +69,8 @@ try {
   if (saved?.doc?.paragraphs?.length) { editor.load(saved.doc); filePath = saved.filePath; $('#docTitle').value = editor.title; }
 } catch { /* nessun salvataggio automatico */ }
 
+editor.onMoveState = (on, done) => setStatus(on ? 'Fai clic nel testo dove vuoi spostare la nota (Esc per annullare)' : done ? 'Nota spostata' : 'Pronto');
+$('#editor').addEventListener('dblclick', (e) => { const m = e.target.closest('.fn'); if (m) editor.focusNote(m.dataset.noteId); });
 $('#docTitle').addEventListener('input', (e) => { editor.title = e.target.value || 'Senza titolo'; editor.onChange(); });
 
 function debounce(fn, ms) {
@@ -225,7 +227,7 @@ const LABELS = {
   sbnSearch: 'Ricerca SBN', insertCitation: 'Citazione', deleteLastWord: 'Cancella parola', deleteLastSentence: 'Cancella frase',
   deleteParagraph: 'Cancella paragrafo', undo: 'Annulla', redo: 'Ripristina', replace: 'Sostituisci', read: 'Rileggi', stop: 'Stop',
   voice: 'Voce', check: 'Correggi', acceptCorrection: 'Accetta', ignoreCorrection: 'Ignora', heading: 'Titolo', style: 'Stile',
-  italic: 'Corsivo', view: 'Vista', save: 'Salva', export: 'Esporta', pushIndesign: 'Invia a InDesign', typography: 'Pulizia tipografica', punctuation: 'Punteggiatura',
+  italic: 'Corsivo', view: 'Vista', deleteNote: 'Elimina nota', moveNote: 'Sposta nota', goNote: 'Vai alla nota', save: 'Salva', export: 'Esporta', pushIndesign: 'Invia a InDesign', typography: 'Pulizia tipografica', punctuation: 'Punteggiatura',
 };
 
 const NO_EDIT = ['read', 'stop', 'voice', 'view', 'sbnSearch', 'check', 'save', 'export', 'pushIndesign'];
@@ -245,6 +247,21 @@ async function run(cmd, raw = '') {
     case 'note': editor.insertNote([{ text: cmd.text, italic: false }]); break;
     case 'openNote': { const id = editor.insertNote([]); editor.focusNote(id); break; }
     case 'closeNote': editor.closeNoteFocus(); break;
+    case 'deleteNote': {
+      const id = cmd.index ? editor.noteIdAt(cmd.index) : editor.currentNoteId();
+      if (!id || !editor.deleteNote(id)) { setStatus(cmd.index ? `Non c'è la nota ${cmd.index}` : 'Di\' il numero: «cancella la nota 3»', true); break; }
+      setStatus('Nota eliminata (Annulla la riporta)');
+      break;
+    }
+    case 'moveNote': {
+      const id = editor.noteIdAt(cmd.index);
+      if (!id) { setStatus(`Non c'è la nota ${cmd.index}`, true); break; }
+      if (editor.inNote()) { setStatus('Metti prima il cursore nel testo, dove vuoi spostare la nota', true); break; }
+      editor.moveNote(id);
+      setStatus(`Nota spostata qui (ora può avere un altro numero)`);
+      break;
+    }
+    case 'goNote': { const id = editor.noteIdAt(cmd.index); if (id) editor.focusNote(id); break; }
     case 'italic': editor.restoreSelection(); editor.insertText(cmd.text, { italic: true }); break;
     case 'heading': editor.heading(cmd.text, cmd.level); break;
     case 'style': editor.setStyle(cmd.style); break;

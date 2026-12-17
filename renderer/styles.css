@@ -101,9 +101,8 @@ body.mac .appbar { padding-left: 84px; }
 #editor p[data-style="h2"], .bbody p[data-style="h2"] { font-size: 1.1em; font-style: italic; text-align: left; margin: 1em 0 .5em; }
 #editor p[data-style="quote"], .bbody p[data-style="quote"] { font-size: .9em; margin: .6em 1.6em; }
 #editor p.reading { background: #fdf0d2; box-shadow: -8px 0 0 #fdf0d2, 8px 0 0 #fdf0d2; }
-#editor .fn { counter-increment: fn; font: 600 .62em var(--sans); color: var(--coral); vertical-align: super; padding: 0 1px; line-height: 0; }
-#editor .fn::after { content: counter(fn); }
-#editor .fn.hl { background: #fde4dc; border-radius: 2px; }
+#editor img.fn { height: .75em; vertical-align: .55em; margin: 0 1px; cursor: pointer; border-radius: 2px; }
+#editor img.fn.hl, #editor img.fn:hover { background: #fde4dc; outline: 2px solid #fde4dc; }
 ::selection { background: #f7cfbf; }
 
 /* Note a piè di pagina (vista scrittura) */
@@ -115,6 +114,13 @@ body.mac .appbar { padding-left: 84px; }
 .note-text { flex: 1; outline: none; border-radius: 2px; text-align: justify; }
 .note-text:empty::before { content: "Detta o scrivi la nota…"; color: #b5aea6; }
 .note-text:focus { background: #fdf1ea; box-shadow: 0 0 0 3px #fdf1ea; }
+.note .num { cursor: pointer; }
+.note-tools { display: flex; gap: 3px; opacity: 0; transition: opacity .15s; align-self: flex-start; }
+.note:hover .note-tools, .note:focus-within .note-tools { opacity: 1; }
+.note-tools button { height: 18px; padding: 0 6px; font: 10px var(--sans); background: #f1ebe6; color: #6b5e55; border: 1px solid #e2d8d0; border-radius: 3px; }
+.note-tools button:hover { background: #fde4dc; color: var(--coral); border-color: #f3c3b5; }
+body.moving-note #editor { cursor: crosshair; }
+body.moving-note #editor p { outline: 1px dashed #f3c3b5; outline-offset: 2px; }
 .note .bid { position: absolute; right: -1.6cm; top: 0; font: 9px var(--sans); color: #aaa; opacity: 0; transition: opacity .2s; white-space: nowrap; }
 .note:hover .bid { opacity: 1; }
 

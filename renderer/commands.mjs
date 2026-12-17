@@ -63,6 +63,19 @@ export function parseCommand(original) {
 
   if ((m = t.match(/^(nuova nota|apri (una )?nota)$/))) return { type: 'openNote' };
   if (/^(chiudi (la )?nota|fine nota|torna al testo)$/.test(t)) return { type: 'closeNote' };
+  if ((m = t.match(/^(?:cancella|elimina|togli) (?:la )?nota(?: (?:numero )?(\S+))?$/))) {
+    if (!m[1] || ['questa', 'qui'].includes(m[1])) return { type: 'deleteNote', index: null };
+    const n = toNumber(m[1]);
+    if (n) return { type: 'deleteNote', index: n };
+  }
+  if ((m = t.match(/^sposta (?:la )?nota (?:numero )?(\S+)(?: qui)?$/))) {
+    const n = toNumber(m[1]);
+    if (n) return { type: 'moveNote', index: n };
+  }
+  if ((m = t.match(/^(?:vai alla|apri la|modifica la) nota (?:numero )?(\S+)$/))) {
+    const n = toNumber(m[1]);
+    if (n) return { type: 'goNote', index: n };
+  }
   if (/^nota\s+\S/.test(t)) return { type: 'note', text: afterWords(original, 1) };
 
   if ((m = t.match(/^(cerca|cercami|trova)( in| nel| su| sul)? (sbn|catalogo|opac)( sbn)?\s+(.+)$/))) {

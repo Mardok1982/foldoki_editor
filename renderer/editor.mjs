@@ -1,6 +1,13 @@
 // Editor di testo: paragrafi con stile, corsivo, note con richiamo numerato e testo a margine.
 // Le modifiche passano da execCommand così Annulla/Ripristina funzionano in modo nativo.
 
+// Il richiamo di nota è una piccola immagine con il numero: a differenza di uno <span>,
+// il motore di Chromium la inserisce in mezzo alla frase senza spezzare il paragrafo, e Annulla funziona.
+const markerHtml = (id) => `<img class="fn" data-note-id="${id}" alt="nota">`;
+function markerSrc(n) {
+  const w = String(n).length * 6 + 2;
+  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="11"><text x="1" y="9" font-family="-apple-system,Helvetica,Arial,sans-serif" font-weight="600" font-size="9.5" fill="#ec5a43">${n}</text></svg>`);
+}
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export const STYLE_KEYS = ['body', 'h1', 'h2', 'quote'];
 
@@ -222,7 +229,7 @@ export class Editor {
     this.notes.set(id, { html: runsToHtml(runs), bid });
     const before = this.textBeforeCaret();
     if (/\s$/.test(before)) document.execCommand('delete');
-    document.execCommand('insertHTML', false, `<span class="fn" contenteditable="false" data-note-id="${id}"></span>`);
+    document.execCommand('insertHTML', false, markerHtml(id));
     // cursore subito dopo il richiamo di nota
     const marker = this.root.querySelector(`.fn[data-note-id="${id}"]`);
     if (marker) {
@@ -334,8 +341,13 @@ export class Editor {
         const el = document.createElement('div');
         el.className = 'note';
         el.dataset.id = id;
-        el.innerHTML = `<span class="num"></span><div class="note-text" contenteditable="true" spellcheck="false"></div>`
+        el.innerHTML = `<span class="num" title="Vai al richiamo nel testo"></span><div class="note-text" contenteditable="true" spellcheck="false"></div>`
+          + `<span class="note-tools"><button type="button" data-act="move" title="Sposta la nota: poi fai clic nel testo dove vuoi il richiamo">Sposta</button>`
+          + `<button type="button" data-act="delete" title="Elimina la nota (si può annullare)">Elimina</button></span>`
           + (n.bid ? `<div class="bid" title="Codice SBN">${esc(n.bid)}</div>` : '');
+        el.querySelector('.num').addEventListener('click', () => this.goToMarker(id));
+        el.querySelector('[data-act="delete"]').addEventListener('click', () => this.deleteNote(id));
+        el.querySelector('[data-act="move"]').addEventListener('click', () => this.startMove(id));
         el.querySelector('.note-text').innerHTML = n.html;
         el.querySelector('.note-text').addEventListener('input', (e) => { n.html = e.target.innerHTML; this.onChange?.(); });
         el.addEventListener('mouseenter', () => this.root.querySelector(`.fn[data-note-id="${id}"]`)?.classList.add('hl'));
@@ -344,12 +356,100 @@ export class Editor {
       });
     }
     [...this.notesCol.querySelectorAll('.note .num')].forEach((n, i) => { n.textContent = i + 1; });
+    markers.forEach((m, i) => {
+      const src = markerSrc(i + 1);
+      if (m.getAttribute('src') !== src) { m.setAttribute('src', src); m.style.width = (String(i + 1).length * 6 + 2) * 1.05 + 'px'; }
+    });
     this.layoutNotes();
   }
 
   layoutNotes() {
     // le note stanno sotto il testo, come note a piè di pagina
     this.notesCol.classList.toggle('empty', !this.notesCol.querySelector('.note'));
+  }
+
+  // ---------- Eliminare e spostare le note ----------
+  noteIds() { return [...this.root.querySelectorAll('.fn')].map((m) => m.dataset.noteId); }
+  noteIdAt(n) { return this.noteIds()[n - 1] || null; }
+  currentNoteId() { return this.inNote()?.closest('.note')?.dataset.id || null; }
+
+  selectMarker(id) {
+    const marker = this.root.querySelector(`.fn[data-note-id="${id}"]`);
+    if (!marker) return null;
+    const r = document.createRange();
+    r.selectNode(marker);
+    this.root.focus();
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+    return marker;
+  }
+
+  // elimina richiamo e nota (Annulla la riporta)
+  deleteNote(id) {
+    if (!this.selectMarker(id)) return false;
+    document.execCommand('delete');
+    this.savedRange = getSelection().getRangeAt(0).cloneRange();
+    return true;
+  }
+
+  goToMarker(id) {
+    const marker = this.root.querySelector(`.fn[data-note-id="${id}"]`);
+    if (!marker) return;
+    const r = document.createRange();
+    r.setStartAfter(marker);
+    r.collapse(true);
+    this.root.focus();
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+    this.savedRange = r.cloneRange();
+    marker.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    marker.classList.add('hl');
+    setTimeout(() => marker.classList.remove('hl'), 1200);
+  }
+
+  // sposta il richiamo della nota nella posizione `target` (Range) o in quella del cursore
+  moveNote(id, target = this.savedRange) {
+    if (!target || !this.root.contains(target.startContainer)) return false;
+    const keep = target.cloneRange();
+    keep.collapse(true);
+    if (!this.selectMarker(id)) return false;
+    document.execCommand('delete');            // il Range "keep" si aggiorna da solo
+    this.root.focus();
+    getSelection().removeAllRanges();
+    getSelection().addRange(keep);
+    document.execCommand('insertHTML', false, markerHtml(id));
+    this.savedRange = getSelection().getRangeAt(0).cloneRange();
+    this.renderNotes();
+    return true;
+  }
+
+  // modalità "sposta": il prossimo clic nel testo decide dove va il richiamo
+  startMove(id) {
+    this.cancelMove();
+    this.moving = id;
+    document.body.classList.add('moving-note');
+    this.onMoveState?.(true);
+    this._moveHandler = (e) => {
+      const range = document.caretRangeFromPoint(e.clientX, e.clientY);
+      const id2 = this.moving;
+      this.cancelMove();
+      if (range && this.root.contains(range.startContainer)) {
+        e.preventDefault();
+        this.moveNote(id2, range);
+        this.onMoveState?.(false, true);
+      }
+    };
+    this._escHandler = (e) => { if (e.key === 'Escape') this.cancelMove(); };
+    this.root.addEventListener('mousedown', this._moveHandler, { once: true });
+    document.addEventListener('keydown', this._escHandler);
+  }
+  cancelMove() {
+    if (!this.moving) return;
+    this.moving = null;
+    document.body.classList.remove('moving-note');
+    this.root.removeEventListener('mousedown', this._moveHandler);
+    document.removeEventListener('keydown', this._escHandler);
+    this.onMoveState?.(false);
   }
 
   // ---------- Modello ----------
@@ -375,7 +475,7 @@ export class Editor {
         if (r.note) {
           const id = newNoteId();
           this.notes.set(id, { html: runsToHtml(r.note.runs || []), bid: r.note.bid || null });
-          return `<span class="fn" contenteditable="false" data-note-id="${id}"></span>`;
+          return markerHtml(id);
         }
         return r.italic ? `<i>${esc(r.text)}</i>` : esc(r.text);
       }).join('');

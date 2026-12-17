@@ -34,7 +34,7 @@ export class Reader {
     this.onState?.(true);
     const token = (this.token = Symbol());
     for (const item of items) {
-      const sentences = item.text.replace(/\u200b/g, '').match(/[^.!?…]+[.!?…»”]*\s*/g) || [];
+      const sentences = item.text.replace(/[\u200b\u2060]/g, '').match(/[^.!?…]+[.!?…»”]*\s*/g) || [];
       onItem?.(item);
       for (const s of sentences) {
         if (this.token !== token) return;
