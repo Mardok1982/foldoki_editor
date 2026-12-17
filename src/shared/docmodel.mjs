@@ -44,14 +44,16 @@ export function toEditable(runs, firstNote = 1) {
   return runs.map((r) => (r.note ? `[${n++}]` : r.italic ? `*${r.text}*` : r.text)).join('');
 }
 
-// ricostruisce i run; `notes` = note originali nell'ordine in cui comparivano (per ritrovarle da [n])
+// ricostruisce i run; `notesByNumber` = note originali per numero (per ritrovarle da [n]);
+// "[+]" crea una nota nuova vuota
 export function fromEditable(s, notesByNumber) {
   const runs = [];
-  const re = /\[(\d+)\]|\*([^*]*)\*/g;
+  const re = /\[(\d+|\+)\]|\*([^*]*)\*/g;
   let last = 0, m;
   while ((m = re.exec(s))) {
     if (m.index > last) runs.push({ text: s.slice(last, m.index) });
-    if (m[1]) {
+    if (m[1] === '+') runs.push({ note: { runs: [], bid: null } });
+    else if (m[1]) {
       const note = notesByNumber[+m[1]];
       if (note) runs.push({ note: clone(note) });
     } else if (m[2]) runs.push({ text: m[2], italic: true });

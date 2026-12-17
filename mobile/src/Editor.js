@@ -1,12 +1,12 @@
 // Schermata di scrittura: dettatura, comandi vocali, note, SBN, correzione, invio al computer.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Share } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import { parseCommand, isHallucination, applySpokenPunctuation, splitTrailingNewline } from '../../src/shared/commands.mjs';
-import { applyCommand, notesOf, plain, toEditable, fromEditable, replaceRange, addNote, citationContext } from '../../src/shared/docmodel.mjs';
+import { applyCommand, notesOf, plain, toEditable, fromEditable, mergeRuns, replaceRange, addNote, citationContext } from '../../src/shared/docmodel.mjs';
 import { checkItalian } from '../../src/shared/italian-rules.mjs';
 import { searchJson } from '../../src/shared/opacjson.mjs';
 import { formatCitation, describe } from '../../src/shared/citation.mjs';
@@ -49,6 +49,148 @@ export default function Editor({ draft, settings, voices, onChange, onBack, onOp
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 3500); return () => clearTimeout(t); }, [toast]);
 
   const notes = useMemo(() => notesOf(doc), [doc]);
+
+  // ---------- Modalità Modifica (tastiera direttamente sulla pagina) ----------
+  // Nel campo in modifica il corsivo si vede tra *asterischi* e i richiami di nota come [1], [2]…
+  const [editMode, setEditMode] = useState(false);
+  const [focus, setFocus] = useState(null);         // { kind: 'para'|'note', index }
+  const [buffer, setBuffer] = useState('');          // testo del campo in modifica
+  const sel = useRef({ start: 0, end: 0 });
+  const focusMap = useRef({});                       // numero -> nota, fisso per tutta la modifica del paragrafo
+  const inputs = useRef({});
+  const focusKey = useRef(null);                     // campo in modifica (aggiornato subito, senza aspettare il render)
+  const firstNum = (d, pi) => notesOf(d).filter((x) => x.pi < pi).length + 1;
+  const numsOf = (d, pi) => { const m = {}; let k = firstNum(d, pi); for (const r of d.paragraphs[pi].runs) if (r.note) m[k++] = r.note; return m; };
+  const focusInput = (key, at) => setTimeout(() => {
+    const el = inputs.current[key];
+    el?.focus();
+    if (at != null) setTimeout(() => el?.setSelection?.(at, at), 30);
+  }, 60);
+
+  const onFocusPara = (pi) => {
+    const d = st.current.doc;
+    undo.current.push({ doc: d, cur: st.current.cur });      // un passo di Annulla per ogni paragrafo modificato
+    redo.current = [];
+    focusMap.current = numsOf(d, pi);
+    focusKey.current = 'p' + pi;
+    setBuffer(toEditable(d.paragraphs[pi].runs, firstNum(d, pi)));
+    setFocus({ kind: 'para', index: pi });
+    setCur({ p: pi, note: null });
+  };
+  const onFocusNote = (n) => {
+    const d = st.current.doc;
+    undo.current.push({ doc: d, cur: st.current.cur });
+    redo.current = [];
+    focusKey.current = 'n' + n;
+    setBuffer(toEditable(notesOf(d)[n - 1].note.runs));
+    setFocus({ kind: 'note', index: n });
+    setCur({ ...st.current.cur, note: n });
+  };
+  const onBlur = (kind, index) => {
+    if (focusKey.current === (kind === 'para' ? 'p' : 'n') + index) focusKey.current = null;
+    setFocus((f) => (f && f.kind === kind && f.index === index ? null : f));
+  };
+
+  const writeBuffer = (text, f = focus) => {
+    setBuffer(text);
+    setDoc((d) => {
+      const n = JSON.parse(JSON.stringify(d));
+      if (f.kind === 'para') n.paragraphs[f.index].runs = fromEditable(text, focusMap.current);
+      else { const x = notesOf(n)[f.index - 1]; if (x) x.note.runs = fromEditable(text, {}); }
+      return n;
+    });
+  };
+
+  const onParaChange = (pi, text) => {
+    if (focusKey.current !== 'p' + pi) onFocusPara(pi);   // per sicurezza, se il focus non è stato segnalato
+    if (!text.includes('\n')) return writeBuffer(text, { kind: 'para', index: pi });
+    // Invio: il paragrafo si divide
+    const parts = text.split('\n');
+    const d = JSON.parse(JSON.stringify(st.current.doc));
+    const style = d.paragraphs[pi].style;
+    const next = style.startsWith('h') ? 'body' : style;
+    d.paragraphs.splice(pi, 1, ...parts.map((t, i) => ({ style: i === 0 ? style : next, runs: fromEditable(t, focusMap.current) })));
+    setDoc(d);
+    setFocus(null);
+    focusKey.current = null;
+    focusInput('p' + (pi + parts.length - 1), 0);
+  };
+
+  // Cancella all'inizio di un paragrafo: si unisce al precedente
+  const onParaKey = (pi, key) => {
+    if (key !== 'Backspace' || pi === 0 || sel.current.start !== 0 || sel.current.end !== 0) return;
+    const d = JSON.parse(JSON.stringify(st.current.doc));
+    const prev = d.paragraphs[pi - 1];
+    const at = toEditable(prev.runs, firstNum(d, pi - 1)).length;
+    prev.runs = mergeRuns([...prev.runs, ...fromEditable(buffer, focusMap.current)]);
+    d.paragraphs.splice(pi, 1);
+    setDoc(d);
+    setFocus(null);
+    focusKey.current = null;
+    focusInput('p' + (pi - 1), at);
+  };
+
+  // inserisce testo nel punto del cursore del campo in modifica
+  const insertAtCursor = (str, { smart = true } = {}) => {
+    const { start, end } = sel.current;
+    const before = buffer.slice(0, start);
+    let t = str;
+    if (smart) {
+      const prev = before.slice(-1);
+      if (prev && !/\s/.test(prev) && !/^[\s.,;:!?)»”…]/.test(t)) t = ' ' + t;
+      if (!before.trim() || /[.!?…]\s*$/.test(before)) t = t.replace(/^(\s*)(\p{Ll})/u, (_, a, c) => a + c.toUpperCase());
+      const after = buffer.slice(end, end + 1);
+      if (after && !/[\s.,;:!?)»”…]/.test(after)) t += ' ';
+    }
+    const text = before + t + buffer.slice(end);
+    writeBuffer(text);
+    const pos = start + t.length;
+    sel.current = { start: pos, end: pos };
+    const key = focus.kind === 'para' ? 'p' + focus.index : 'n' + focus.index;
+    setTimeout(() => inputs.current[key]?.setSelection?.(pos, pos), 30);
+  };
+
+  const toolItalic = () => {
+    if (!focus) return;
+    const { start, end } = sel.current;
+    if (end > start) {
+      const text = buffer.slice(0, start) + '*' + buffer.slice(start, end) + '*' + buffer.slice(end);
+      writeBuffer(text);
+    } else {
+      insertAtCursor('**', { smart: false });
+      const pos = start + 1;
+      sel.current = { start: pos, end: pos };
+      setTimeout(() => inputs.current['p' + focus.index]?.setSelection?.(pos, pos), 60);
+    }
+  };
+  const toolNote = () => {
+    if (!focus || focus.kind !== 'para') { setToast('Metti il cursore nel testo, dove vuoi il richiamo della nota'); return; }
+    const { start } = sel.current;
+    const before = buffer.slice(0, start).replace(/\s+$/, '');
+    const n = firstNum(st.current.doc, focus.index) + (before.match(/\[(\d+|\+)\]/g) || []).length;
+    writeBuffer(before + '[+]' + buffer.slice(start));
+    focusInput('n' + n);
+  };
+  const toolStyle = () => {
+    const pi = focus?.kind === 'para' ? focus.index : cur.p;
+    const order = ['body', 'h1', 'h2', 'quote'];
+    setDoc((d) => {
+      const n = JSON.parse(JSON.stringify(d));
+      const p = n.paragraphs[pi];
+      p.style = order[(order.indexOf(p.style) + 1) % order.length];
+      return n;
+    });
+  };
+  const finishEdit = () => {
+    setFocus(null);
+    setEditMode(false);
+    // via i paragrafi rimasti vuoti
+    setDoc((d) => {
+      const ps = d.paragraphs.filter((p) => p.runs.some((r) => r.note || r.text.trim()));
+      return { ...d, paragraphs: ps.length ? ps : [{ style: 'body', runs: [] }] };
+    });
+    setCur((c) => ({ p: Math.min(c.p, Math.max(0, st.current.doc.paragraphs.length - 1)), note: null }));
+  };
   const commit = (d, c) => {
     undo.current.push({ doc: st.current.doc, cur: st.current.cur });
     if (undo.current.length > 100) undo.current.shift();
@@ -160,6 +302,12 @@ export default function Editor({ draft, settings, voices, onChange, onBack, onOp
   }
   function run(cmd) {
     const { doc: d, cur: c } = st.current;
+    if (editMode && focus && (cmd.type === 'text' || cmd.type === 'italic')) {
+      return insertAtCursor(cmd.type === 'italic' ? `*${cmd.text}*` : cmd.text);
+    }
+    if (editMode && focus && !['read', 'stop', 'voice', 'sbnSearch', 'insertCitation', 'check', 'sendToComputer', 'pushIndesign', 'save'].includes(cmd.type)) {
+      setFocus(null);   // gli altri comandi lavorano sul documento intero
+    }
     switch (cmd.type) {
       case 'read': return read(cmd.what === 'paragraph' ? 'paragraph' : 'all');
       case 'stop': return stopReading();
@@ -215,13 +363,47 @@ export default function Editor({ draft, settings, voices, onChange, onBack, onOp
       <View style={st_.header}>
         <Pressable onPress={() => { dict.stop(); stopReading(); onBack(); }} hitSlop={10}><Text style={st_.back}>‹ Bozze</Text></Pressable>
         <TextInput style={st_.title} value={title} onChangeText={setTitle} placeholder="Titolo" placeholderTextColor={C.faint} />
-        <Pressable onPress={send} hitSlop={10} style={st_.sendBtn}><Text style={st_.sendText}>Invia ⇪</Text></Pressable>
+        <Pressable onPress={() => (editMode ? finishEdit() : setEditMode(true))} hitSlop={10} style={[st_.editBtn, editMode && st_.editBtnOn]}>
+          <Text style={[st_.editText, editMode && { color: '#fff' }]}>{editMode ? 'Fine' : '✎ Modifica'}</Text>
+        </Pressable>
+        {!editMode && <Pressable onPress={send} hitSlop={10} style={st_.sendBtn}><Text style={st_.sendText}>Invia ⇪</Text></Pressable>}
       </View>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
 
       <ScrollView ref={scroll} style={st_.desk} contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
         <View style={st_.paper}>
-          {doc.paragraphs.map((p, pi) => (
-            <Pressable key={pi} onPress={() => setCur({ p: pi, note: null })} onLongPress={() => openEditPara(pi)} delayLongPress={350}
+          {editMode && doc.paragraphs.map((p, pi) => (
+            <TextInput key={'p' + pi} ref={(r) => { inputs.current['p' + pi] = r; }} multiline scrollEnabled={false}
+              style={[st_.text, st_[p.style], st_.input_, focus?.kind === 'para' && focus.index === pi && st_.inputFocus]}
+              value={focus?.kind === 'para' && focus.index === pi ? buffer : toEditable(p.runs, firstNum(doc, pi))}
+              placeholder={pi === 0 ? 'Scrivi qui…' : ''} placeholderTextColor="#B5AEA6"
+              onFocus={() => onFocusPara(pi)} onBlur={() => onBlur('para', pi)}
+              onChangeText={(t) => onParaChange(pi, t)}
+              onSelectionChange={(e) => { sel.current = e.nativeEvent.selection; }}
+              onKeyPress={(e) => onParaKey(pi, e.nativeEvent.key)} />
+          ))}
+          {editMode && notes.length > 0 && (
+            <View style={st_.notes}>
+              <View style={st_.rule} />
+              {notes.map((n) => (
+                <View key={'n' + n.n} style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+                  <Text style={[st_.noteNum, { marginTop: 9 }]}>{n.n}  </Text>
+                  <TextInput ref={(r) => { inputs.current['n' + n.n] = r; }} multiline scrollEnabled={false}
+                    style={[st_.noteText, st_.input_, { flex: 1 }, focus?.kind === 'note' && focus.index === n.n && st_.inputFocus]}
+                    value={focus?.kind === 'note' && focus.index === n.n ? buffer : toEditable(n.note.runs)}
+                    placeholder="Testo della nota…" placeholderTextColor="#B5AEA6"
+                    onFocus={() => onFocusNote(n.n)} onBlur={() => onBlur('note', n.n)}
+                    onChangeText={(t) => { if (focusKey.current !== 'n' + n.n) onFocusNote(n.n); writeBuffer(t.replace(/\n/g, ' '), { kind: 'note', index: n.n }); }}
+                    onSelectionChange={(e) => { sel.current = e.nativeEvent.selection; }} />
+                  <Pressable hitSlop={8} onPress={() => { setFocus(null); commit(JSON.parse(JSON.stringify(applyCommand(st.current.doc, st.current.cur, { type: 'deleteNote', index: n.n }).doc))); }}>
+                    <Text style={st_.noteDel}>✕</Text>
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          )}
+          {!editMode && doc.paragraphs.map((p, pi) => (
+            <Pressable key={pi} onPress={() => setCur({ p: pi, note: null })} onLongPress={() => { setEditMode(true); focusInput('p' + pi); }} delayLongPress={350}
               style={[st_.para, cur.p === pi && !cur.note && st_.paraCur, reading === pi && st_.paraRead]}>
               <Text style={[st_.text, st_[p.style]]}>
                 {p.runs.length === 0 && <Text style={st_.placeholder}>{pi === 0 && doc.paragraphs.length === 1 ? 'Tocca il microfono e inizia a parlare…' : ' '}</Text>}
@@ -233,7 +415,7 @@ export default function Editor({ draft, settings, voices, onChange, onBack, onOp
               </Text>
             </Pressable>
           ))}
-          {notes.length > 0 && (
+          {!editMode && notes.length > 0 && (
             <View style={st_.notes}>
               <View style={st_.rule} />
               {notes.map((n) => (
@@ -247,19 +429,34 @@ export default function Editor({ draft, settings, voices, onChange, onBack, onOp
             </View>
           )}
         </View>
-        <Text style={st_.hint}>Tocca un paragrafo per scrivere lì · tienilo premuto per modificarlo · tocca una nota per correggerla</Text>
+        <Text style={st_.hint}>{editMode
+          ? 'Scrivi con la tastiera · Invio divide il paragrafo · il microfono detta dove c\'è il cursore'
+          : 'Tocca un paragrafo per dettare lì · tienilo premuto (o «Modifica») per scrivere con la tastiera'}</Text>
       </ScrollView>
 
+      {/* barra degli strumenti di modifica */}
+      {editMode && (
+        <View style={st_.editBar}>
+          <Pressable onPress={toolItalic} style={st_.tool}><Text style={[st_.toolText, { fontStyle: 'italic', fontFamily: SERIF }]}>Corsivo</Text></Pressable>
+          <Pressable onPress={toolNote} style={st_.tool}><Text style={st_.toolText}>+ Nota</Text></Pressable>
+          <Pressable onPress={toolStyle} style={st_.tool}><Text style={st_.toolText}>¶ {STYLES.find(([k]) => k === doc.paragraphs[focus?.kind === 'para' ? focus.index : cur.p]?.style)?.[1] || 'Corpo'}</Text></Pressable>
+          <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); dict.toggle(); }} style={[st_.tool, micState !== 'off' && { backgroundColor: C.coral }]}>
+            <Text style={[st_.toolText, micState !== 'off' && { color: '#fff' }]}>{micState === 'off' ? '● Detta' : '■ Stop'}</Text>
+          </Pressable>
+          <Pressable onPress={() => run({ type: 'undo' })} style={st_.tool}><Text style={st_.toolText}>↶</Text></Pressable>
+        </View>
+      )}
+
       {/* barra di ascolto */}
-      <View style={st_.heardBar}>
+      {(!editMode || dict.interim || toast) && <View style={st_.heardBar}>
         {dict.interim ? <Text style={st_.interim} numberOfLines={2}>«{dict.interim}»</Text>
           : toast ? <Text style={st_.toast} numberOfLines={2}>{toast}</Text>
             : dict.error ? <Text style={[st_.toast, { color: C.rec }]} numberOfLines={2}>{dict.error}</Text>
               : heard ? <Text style={st_.heard} numberOfLines={1}><Text style={{ color: C.orange, fontWeight: '700' }}>{heard.label}</Text>  «{heard.text}»</Text>
                 : <Text style={st_.heard}>{cur.note ? `Stai scrivendo nella nota ${cur.note}` : dict.punctuates ? 'Di\' «a capo», «nota…», «cerca in SBN…», «rileggi»' : 'Detta anche la punteggiatura: «virgola», «punto», «a capo»'}</Text>}
-      </View>
+      </View>}
 
-      <View style={[st_.dock, { paddingBottom: insets.bottom + 10 }]}>
+      {!editMode && <View style={[st_.dock, { paddingBottom: insets.bottom + 10 }]}>
         <View style={st_.dockSide}>
           <Pressable onPress={() => (reading >= 0 ? stopReading() : read('all'))} style={st_.round}><Text style={st_.roundText}>{reading >= 0 ? '■' : '▶'}</Text></Pressable>
           <View style={st_.seg}>
@@ -276,7 +473,9 @@ export default function Editor({ draft, settings, voices, onChange, onBack, onOp
         <View style={[st_.dockSide, { alignItems: 'flex-end' }]}>
           <Pressable onPress={() => setSheet('tools')} style={st_.round}><Text style={st_.roundText}>⋯</Text></Pressable>
         </View>
-      </View>
+      </View>}
+      {editMode && <View style={{ height: insets.bottom, backgroundColor: C.chrome2 }} />}
+      </KeyboardAvoidingView>
 
       {/* Strumenti */}
       <Sheet visible={sheet === 'tools'} title="Strumenti" onClose={() => setSheet(null)}>
@@ -379,6 +578,15 @@ const st_ = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: C.chrome, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.line },
   back: { color: C.orange, fontSize: 16 },
   title: { flex: 1, minWidth: 0, color: C.text, fontSize: 16, fontWeight: '600', paddingVertical: 4 },
+  editBtn: { flexShrink: 0, borderRadius: 14, paddingHorizontal: 11, paddingVertical: 6, backgroundColor: C.chrome3 },
+  editBtnOn: { backgroundColor: C.ok },
+  editText: { color: C.text, fontWeight: '700', fontSize: 14 },
+  input_: { padding: 0, paddingVertical: 2, marginBottom: 6, borderRadius: 3, textAlignVertical: 'top' },
+  inputFocus: { backgroundColor: '#FBF4EC' },
+  noteDel: { color: '#B5AEA6', fontSize: 15, paddingHorizontal: 6, paddingTop: 4 },
+  editBar: { flexDirection: 'row', gap: 6, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: C.chrome2, borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.line },
+  tool: { flex: 1, backgroundColor: C.chrome3, borderRadius: 9, paddingVertical: 10, alignItems: 'center' },
+  toolText: { color: C.text, fontSize: 13.5, fontWeight: '600' },
   sendBtn: { flexShrink: 0, backgroundColor: C.coral, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 },
   sendText: { color: '#fff', fontWeight: '700', fontSize: 14 },
   desk: { flex: 1, backgroundColor: C.desk },
