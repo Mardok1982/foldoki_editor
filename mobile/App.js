@@ -28,6 +28,7 @@ function Main() {
   const [settings, setSettings] = useState(null);
   const [openId, setOpenId] = useState(null);
   const [voices, setVoices] = useState([]);
+  const [startScan, setStartScan] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -51,14 +52,16 @@ function Main() {
 
   if (screen === 'editor') {
     const dr = drafts.find((x) => x.id === openId);
-    if (dr) return <Editor draft={dr} settings={settings} voices={voices} onChange={updateDraft} onBack={() => setScreen('list')} onOpenSettings={() => setScreen('settings')} />;
+    if (dr) return <Editor key={dr.id} draft={dr} settings={settings} voices={voices} onChange={updateDraft} startScan={startScan}
+      onBack={() => { setStartScan(false); setScreen('list'); }} onOpenSettings={() => setScreen('settings')}
+      onNewDraft={(title, doc) => { const id = newId(); updateDraft({ id, title, doc, updatedAt: Date.now() }); setStartScan(false); setOpenId(id); }} />;
   }
   if (screen === 'pair') return <Pair onDone={(p) => { if (p) updateSettings({ pairing: p }); setScreen('settings'); }} />;
   if (screen === 'settings') return <Settings settings={settings} voices={voices} update={updateSettings} onBack={() => setScreen(openId && drafts.some((x) => x.id === openId) ? 'editor' : 'list')} onPair={() => setScreen('pair')} />;
 
   return (
     <Drafts drafts={drafts} settings={settings}
-      onNew={() => { const id = newId(); updateDraft({ id, title: 'Nuova bozza', doc: emptyDoc('Nuova bozza'), updatedAt: Date.now() }); setOpenId(id); setScreen('editor'); }}
+      onNew={(scan) => { const id = newId(); updateDraft({ id, title: 'Nuova bozza', doc: emptyDoc('Nuova bozza'), updatedAt: Date.now() }); setStartScan(!!scan); setOpenId(id); setScreen('editor'); }}
       onOpen={(id) => { setOpenId(id); setScreen('editor'); }}
       onDelete={(d) => Alert.alert('Eliminare la bozza?', `«${d.title}» verrà cancellata dal telefono.`, [{ text: 'Annulla', style: 'cancel' }, { text: 'Elimina', style: 'destructive', onPress: () => removeDraft(d.id) }])}
       onSettings={() => { setOpenId(null); setScreen('settings'); }} />
@@ -95,7 +98,10 @@ function Drafts({ drafts, settings, onNew, onOpen, onDelete, onSettings }) {
         }}
       />
       <View style={[st.fabWrap, { paddingBottom: insets.bottom + 16 }]}>
-        <Btn label="＋  Nuova bozza" kind="accent" onPress={onNew} style={st.fab} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Btn label="＋  Nuova bozza" kind="accent" onPress={() => onNew(false)} style={[st.fab, { flex: 1 }]} />
+          <Btn label="Da PDF o foto" onPress={() => onNew(true)} style={st.fab} />
+        </View>
         <Text style={st.tip}>Tieni premuta una bozza per eliminarla</Text>
       </View>
     </View>

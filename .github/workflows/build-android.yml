@@ -24,7 +24,7 @@ jobs:
       - run: npm ci
       - name: Test del codice comune
         working-directory: .
-        run: node tests/test-docmodel.mjs && node tests/test-italian-rules.mjs && node tests/test-commands.mjs > /dev/null
+        run: node tests/test-docmodel.mjs && node tests/test-italian-rules.mjs && node tests/test-ocrtext.mjs && node tests/test-commands.mjs > /dev/null
       - name: Genera il progetto Android
         run: npx expo prebuild --platform android --no-install
       - name: Compila l'APK

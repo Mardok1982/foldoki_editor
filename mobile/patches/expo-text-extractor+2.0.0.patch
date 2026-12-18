@@ -1,0 +1,17 @@
+diff --git a/node_modules/expo-text-extractor/ios/ExpoTextExtractorModule.swift b/node_modules/expo-text-extractor/ios/ExpoTextExtractorModule.swift
+index 102a7a0..9105683 100644
+--- a/node_modules/expo-text-extractor/ios/ExpoTextExtractorModule.swift
++++ b/node_modules/expo-text-extractor/ios/ExpoTextExtractorModule.swift
+@@ -30,6 +30,12 @@ public class ExpoTextExtractorModule: Module {
+                     promise.resolve(recognizedTexts)
+                 }
+ 
++                // Foldoki: riconoscimento accurato in italiano (di serie sarebbe inglese)
++                request.recognitionLevel = .accurate
++                request.usesLanguageCorrection = true
++                if #available(iOS 14.0, *) {
++                    request.recognitionLanguages = ["it-IT", "en-US"]
++                }
+                 try requestHandler.perform([request])
+             } catch {
+                 promise.reject(error)

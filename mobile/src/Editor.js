@@ -11,6 +11,7 @@ import { checkItalian } from '../../src/shared/italian-rules.mjs';
 import { searchJson } from '../../src/shared/opacjson.mjs';
 import { formatCitation, describe } from '../../src/shared/citation.mjs';
 import { useDictation } from './dictation';
+import Scanner from './Scanner';
 import * as TTS from './tts';
 import { sendDraft } from './sync';
 import { Btn, Sheet } from './ui';
@@ -25,14 +26,14 @@ const LABELS = {
   moveNote: 'Sposta nota', goNote: 'Vai alla nota', style: 'Stile', punctuation: 'Punteggiatura', sendToComputer: 'Invia al computer', save: 'Salva',
 };
 
-export default function Editor({ draft, settings, voices, onChange, onBack, onOpenSettings }) {
+export default function Editor({ draft, settings, voices, onChange, onBack, onOpenSettings, onNewDraft, startScan }) {
   const insets = useSafeAreaInsets();
   const [doc, setDoc] = useState(draft.doc);
   const [title, setTitle] = useState(draft.title);
   const [cur, setCur] = useState({ p: Math.max(0, draft.doc.paragraphs.length - 1), note: null });
   const undo = useRef([]);
   const redo = useRef([]);
-  const [sheet, setSheet] = useState(null);
+  const [sheet, setSheet] = useState(startScan ? 'scan' : null);
   const [edit, setEdit] = useState(null);       // { kind: 'para'|'note', index, text, style }
   const [toast, setToast] = useState('');
   const [heard, setHeard] = useState(null);     // { label, text }
@@ -484,6 +485,7 @@ export default function Editor({ draft, settings, voices, onChange, onBack, onOp
             ['Nuova nota', () => { run({ type: 'openNote' }); setSheet(null); }],
             ['A capo', () => { run({ type: 'newParagraph' }); setSheet(null); }],
             ['Cerca in SBN', () => setSheet('sbn')],
+            ['Testo da PDF o foto', () => setSheet('scan')],
             ['Correggi', () => runCheck(false)],
             ['Annulla', () => run({ type: 'undo' })],
             ['Ripristina', () => run({ type: 'redo' })],
@@ -494,6 +496,20 @@ export default function Editor({ draft, settings, voices, onChange, onBack, onOp
           ].map(([l, f]) => <Btn key={l} label={l} onPress={f} style={st_.gridBtn} />)}
         </View>
       </Sheet>
+
+      {/* Testo da PDF o foto */}
+      <Scanner visible={sheet === 'scan'} onClose={() => setSheet(null)}
+        onUse={(paragraphs, mode, name) => {
+          setSheet(null);
+          const paras = paragraphs.map((t) => ({ style: 'body', runs: [{ text: t }] }));
+          if (mode === 'new') { onNewDraft(name || 'Testo importato', { title: name || 'Testo importato', paragraphs: paras }); return; }
+          const d = JSON.parse(JSON.stringify(st.current.doc));
+          const c = st.current.cur;
+          const empty = !d.paragraphs[c.p]?.runs.length;
+          d.paragraphs.splice(empty ? c.p : c.p + 1, empty ? 1 : 0, ...paras);
+          commit(d, { p: (empty ? c.p : c.p + 1) + paras.length - 1, note: null });
+          setToast(`Inseriti ${paras.length} paragrafi`);
+        }} />
 
       {/* Catalogo SBN */}
       <Sheet visible={sheet === 'sbn'} title="Catalogo SBN" onClose={() => setSheet(null)}>

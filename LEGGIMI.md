@@ -117,6 +117,7 @@ oppure la forma breve «Calvino, *Lezioni americane* cit.» se l'opera è già c
 cerchi su SBN e inserisci le citazioni in nota. Arrivato al computer, **Invia** passa la bozza a Foldoki Editor
 sulla stessa rete Wi-Fi (scheda **Telefono**: la prima volta si inquadra il codice QR). In alternativa si condivide il file `.evoc`.
 
+- **Testo da PDF o foto**: i PDF digitali si leggono così come sono (PDF.js, incluso nell'app); PDF scansionati e foto di pagine passano dal riconoscimento del testo del telefono (ML Kit su Android, Vision su iPhone, in italiano). Si può segnare il numero di pagina e inserire il testo nella bozza o in una bozza nuova.
 - Dettatura e voci: quelle del telefono (gratuite; il riconoscimento avviene sul telefono quando il sistema lo permette).
 - Comandi vocali, regole di correzione, citazioni e modello del documento sono **lo stesso codice** del computer (`src/shared/`).
 - Android: l'APK si costruisce con il workflow «App Android» e si trova nella pagina Release.
